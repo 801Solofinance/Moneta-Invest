@@ -100,7 +100,7 @@ export default function Register() {
             <div className="text-center pt-2">
               <Button 
                 variant="ghost" 
-                className="text-[#00c853]"
+                className="text-[#00c853] hover:bg-transparent"
                 onClick={() => setLocation("/login")}
               >
                 ¿Ya tienes cuenta? Entrar

@@ -68,7 +68,7 @@ export default function Login() {
             <div className="text-center pt-2">
               <Button 
                 variant="ghost" 
-                className="text-[#00c853] hover:text-[#00e676]"
+                className="text-[#00c853] hover:text-[#00e676] hover:bg-transparent"
                 onClick={() => setLocation("/register")}
               >
                 Crear Cuenta Nueva

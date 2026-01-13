@@ -29,16 +29,16 @@ function Router() {
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       <Route path="/admin">
-        {user?.isAdmin ? <Admin /> : <Redirect to="/" />}
+        {() => user?.isAdmin ? <Admin /> : <Redirect to="/" />}
       </Route>
       <Route path="/deposit">
-        {!user ? <Redirect to="/login" /> : <Deposit />}
+        {() => !user ? <Redirect to="/login" /> : <Deposit />}
       </Route>
       <Route path="/withdraw">
-        {!user ? <Redirect to="/login" /> : <Withdraw />}
+        {() => !user ? <Redirect to="/login" /> : <Withdraw />}
       </Route>
       <Route path="/">
-        {!user ? <Redirect to="/login" /> : <Dashboard />}
+        {() => !user ? <Redirect to="/login" /> : <Dashboard />}
       </Route>
       <Route component={NotFound} />
     </Switch>
@@ -49,8 +49,8 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <Toaster />
         <Router />
+        <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
   );
