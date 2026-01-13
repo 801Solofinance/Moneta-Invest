@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 
@@ -29,7 +29,7 @@ export default function Register() {
       queryClient.invalidateQueries({ queryKey: ["/api/me"] });
       setLocation("/");
     },
-    onError: (err: any) => {
+    onError: () => {
       toast({ title: "Error", description: "Registration failed", variant: "destructive" });
     }
   });
@@ -99,7 +99,7 @@ export default function Register() {
             
             <div className="text-center pt-2">
               <Button 
-                variant="link" 
+                variant="ghost" 
                 className="text-[#00c853]"
                 onClick={() => setLocation("/login")}
               >

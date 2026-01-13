@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,7 +67,7 @@ export default function Login() {
             
             <div className="text-center pt-2">
               <Button 
-                variant="link" 
+                variant="ghost" 
                 className="text-[#00c853] hover:text-[#00e676]"
                 onClick={() => setLocation("/register")}
               >
@@ -81,7 +81,7 @@ export default function Login() {
           <p className="text-white/30 text-[10px] uppercase font-bold tracking-[0.2em]">
             System Admin: @CHARLESMARTINELI
           </p>
-        </div>
+        </footer>
       </div>
     </div>
   );

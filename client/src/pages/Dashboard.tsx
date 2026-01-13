@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 export default function Dashboard() {
   const [, setLocation] = useLocation();
-  const { data: dashData, isLoading } = useQuery({ 
+  const { data: dashData, isLoading } = useQuery<any>({ 
     queryKey: ["/api/dashboard"] 
   });
 
@@ -29,12 +29,14 @@ export default function Dashboard() {
     </div>
   );
 
+  if (!dashData) return null;
+
   const { user, transactions, region } = dashData;
 
   return (
     <div className="min-h-screen bg-[#080f1e] text-white pb-24">
       <header className="px-6 py-4 flex justify-between items-center sticky top-0 bg-[#080f1e]/80 backdrop-blur-md z-50 border-b border-white/5">
-        <span className="font-black text-2xl tracking-tighter text-[#00c853]">MONETA</span>
+        <span className="font-black text-2xl tracking-tighter text-[#00c853]">MONETAINVEST</span>
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" className="text-white/60">
             <Bell className="w-6 h-6" />
@@ -58,8 +60,8 @@ export default function Dashboard() {
       </header>
 
       <main className="px-6 py-6 max-w-lg mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-        <div className="space-y-1">
-          <h2 className="text-white/40 text-xs font-bold uppercase tracking-widest flex items-center gap-2">
+        <div className="space-y-1 text-center">
+          <h2 className="text-white/40 text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2">
             Hola, {user.name} <span className="text-lg">{region.flag}</span>
           </h2>
         </div>
@@ -107,11 +109,11 @@ export default function Dashboard() {
         <div className="space-y-4">
           <div className="flex justify-between items-center px-1">
             <h4 className="font-bold text-lg">Historial Reciente</h4>
-            <Button variant="link" className="text-[#00c853] p-0 text-xs font-bold uppercase tracking-widest">Ver todo</Button>
+            <Button variant="ghost" className="text-[#00c853] p-0 text-xs font-bold uppercase tracking-widest hover:bg-transparent">Ver todo</Button>
           </div>
           
           <div className="space-y-3">
-            {transactions.length > 0 ? (
+            {transactions && transactions.length > 0 ? (
               transactions.map((tx: any) => (
                 <Card key={tx.id} className="bg-[#111a2e] border-white/5 rounded-2xl p-4 transition-all hover:bg-[#1a253a]">
                   <div className="flex justify-between items-center">

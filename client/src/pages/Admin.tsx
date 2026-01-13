@@ -1,7 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, CheckCircle, XCircle } from "lucide-react";
@@ -10,7 +10,7 @@ import { useLocation } from "wouter";
 export default function Admin() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const { data: transactions, isLoading } = useQuery({ 
+  const { data: transactions, isLoading } = useQuery<any[]>({ 
     queryKey: ["/api/admin/transactions"] 
   });
 
@@ -47,9 +47,9 @@ export default function Admin() {
         <div className="space-y-4">
           <h3 className="text-xl font-bold px-1">Solicitudes Pendientes</h3>
           {pending.length === 0 ? (
-            <div className="card text-center p-12 bg-[#111a2e] rounded-2xl border-white/5">
+            <Card className="text-center p-12 bg-[#111a2e] rounded-2xl border-white/5">
               <p className="text-white/40 font-medium">No hay solicitudes pendientes.</p>
-            </div>
+            </Card>
           ) : (
             pending.map((tx: any) => (
               <Card key={tx.id} className="bg-[#111a2e] border-white/5 overflow-hidden animate-in fade-in zoom-in duration-300">

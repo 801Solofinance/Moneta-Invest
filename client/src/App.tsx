@@ -11,7 +11,7 @@ import Dashboard from "@/pages/Dashboard";
 import Admin from "@/pages/Admin";
 
 function Router() {
-  const { data: user, isLoading } = useQuery({ 
+  const { data: user, isLoading } = useQuery<any>({ 
     queryKey: ["/api/me"],
     retry: false
   });
