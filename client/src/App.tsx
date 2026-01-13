@@ -9,6 +9,8 @@ import Login from "@/pages/Login";
 import Register from "@/pages/Register";
 import Dashboard from "@/pages/Dashboard";
 import Admin from "@/pages/Admin";
+import Deposit from "@/pages/Deposit";
+import Withdraw from "@/pages/Withdraw";
 
 function Router() {
   const { data: user, isLoading } = useQuery<any>({ 
@@ -28,6 +30,12 @@ function Router() {
       <Route path="/register" component={Register} />
       <Route path="/admin">
         {user?.isAdmin ? <Admin /> : <Redirect to="/" />}
+      </Route>
+      <Route path="/deposit">
+        {!user ? <Redirect to="/login" /> : <Deposit />}
+      </Route>
+      <Route path="/withdraw">
+        {!user ? <Redirect to="/login" /> : <Withdraw />}
       </Route>
       <Route path="/">
         {!user ? <Redirect to="/login" /> : <Dashboard />}

@@ -81,10 +81,16 @@ export default function Dashboard() {
         </Card>
 
         <div className="grid grid-cols-2 gap-4">
-          <Button className="h-16 bg-[#00c853] hover:bg-[#00a846] text-white font-bold rounded-2xl text-lg flex items-center gap-3 shadow-lg shadow-[#00c853]/20">
+          <Button 
+            className="h-16 bg-[#00c853] hover:bg-[#00a846] text-white font-bold rounded-2xl text-lg flex items-center gap-3 shadow-lg shadow-[#00c853]/20"
+            onClick={() => setLocation("/deposit")}
+          >
             <Plus className="w-6 h-6" /> Recargar
           </Button>
-          <Button className="h-16 bg-[#2962ff] hover:bg-[#1565c0] text-white font-bold rounded-2xl text-lg flex items-center gap-3 shadow-lg shadow-[#2962ff]/20">
+          <Button 
+            className="h-16 bg-[#2962ff] hover:bg-[#1565c0] text-white font-bold rounded-2xl text-lg flex items-center gap-3 shadow-lg shadow-[#2962ff]/20"
+            onClick={() => setLocation("/withdraw")}
+          >
             <Minus className="w-6 h-6" /> Retirar
           </Button>
         </div>
@@ -154,20 +160,23 @@ export default function Dashboard() {
 
       <nav className="fixed bottom-0 left-0 right-0 h-20 bg-[#0b1221]/90 backdrop-blur-xl border-t border-white/5 flex justify-around items-center px-6 z-50 rounded-t-[2.5rem] shadow-[0_-10px_40px_rgba(0,0,0,0.5)]">
         <NavItem icon={<TrendingUp className="w-6 h-6" />} label="Inicio" active />
-        <NavItem icon={<Plus className="w-6 h-6" />} label="Recargar" />
-        <NavItem icon={<Minus className="w-6 h-6" />} label="Retirar" />
+        <NavItem icon={<Plus className="w-6 h-6" />} label="Recargar" onClick={() => setLocation("/deposit")} />
+        <NavItem icon={<Minus className="w-6 h-6" />} label="Retirar" onClick={() => setLocation("/withdraw")} />
         <NavItem icon={<User className="w-6 h-6" />} label="Perfil" />
       </nav>
     </div>
   );
 }
 
-function NavItem({ icon, label, active = false }: { icon: React.ReactNode, label: string, active?: boolean }) {
+function NavItem({ icon, label, active = false, onClick }: { icon: React.ReactNode, label: string, active?: boolean, onClick?: () => void }) {
   return (
-    <div className={cn(
-      "flex flex-col items-center gap-1 transition-all duration-300 cursor-pointer group",
-      active ? "text-[#00c853]" : "text-white/30 hover:text-white/60"
-    )}>
+    <div 
+      className={cn(
+        "flex flex-col items-center gap-1 transition-all duration-300 cursor-pointer group",
+        active ? "text-[#00c853]" : "text-white/30 hover:text-white/60"
+      )}
+      onClick={onClick}
+    >
       <div className={cn(
         "p-2 rounded-xl transition-all",
         active ? "bg-[#00c853]/10" : "group-hover:bg-white/5"
