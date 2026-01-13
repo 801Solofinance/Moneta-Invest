@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { z } from "zod";
 import session from "express-session";
 import MemoryStore from "memorystore";
-import { insertUserSchema, insertInvestmentSchema } from "@shared/schema";
+import { insertUserSchema } from "@shared/schema";
 
 const SessionStore = MemoryStore(session);
 
@@ -36,7 +36,6 @@ export async function registerRoutes(
     address: "0xa1b498b062bc8fe0fdb6b6633519e7970e5f7eb8"
   };
 
-  // Auth
   app.post("/api/login", async (req, res) => {
     const { username, password } = req.body;
     const user = await storage.getUserByUsername(username);
@@ -104,9 +103,6 @@ export async function registerRoutes(
       proof,
       status: "PENDING"
     });
-
-    // Simple Referral Logic: if this is their first approved recharge, we could give bonus.
-    // But usually commission is on approval.
     res.status(201).json(tx);
   });
 
@@ -116,10 +112,9 @@ export async function registerRoutes(
     const user = await storage.getUserById(userId!);
     const region = REGIONAL_CONFIG[user!.region];
 
-    // Time Check: Monday to Saturday, 10 AM - 5 PM (UTC-5)
     const now = new Date();
     const colombiaTime = new Date(now.toLocaleString("en-US", {timeZone: "America/Bogota"}));
-    const day = colombiaTime.getDay(); // 0-6 (0 is Sunday)
+    const day = colombiaTime.getDay();
     const hour = colombiaTime.getHours();
 
     if (day === 0) return res.status(400).json({ message: "No withdrawals on Sundays" });
@@ -127,7 +122,6 @@ export async function registerRoutes(
     if (amount < region.min_withdraw) return res.status(400).json({ message: `Min withdrawal is ${region.symbol}${region.min_withdraw}` });
     if (amount > user!.balance) return res.status(400).json({ message: "Insufficient balance" });
 
-    // Deduct immediately for withdrawal request
     await storage.updateUserBalance(userId!, user!.balance - amount);
     const tx = await storage.createTransaction({
       userId: userId!,
@@ -142,7 +136,7 @@ export async function registerRoutes(
 
   app.post("/api/invest", async (req, res) => {
     const userId = (req.session as any).userId;
-    const { amount, roi } = req.body; // roi is 4.5 or 2.5
+    const { amount, roi } = req.body; 
     const user = await storage.getUserById(userId!);
 
     if (amount > user!.balance) return res.status(400).json({ message: "Insufficient balance" });
@@ -158,7 +152,6 @@ export async function registerRoutes(
     res.json(inv);
   });
 
-  // Admin Actions
   app.get("/api/admin/transactions", async (req, res) => {
     if (!(req.session as any).isAdmin) return res.status(403).json({ message: "Forbidden" });
     const txs = await storage.getTransactions();
@@ -177,7 +170,6 @@ export async function registerRoutes(
     if (tx.type === "DEPOSIT") {
       await storage.updateUserBalance(tx.userId, user!.balance + tx.amount);
       
-      // Referral commission (10% on recharge for simplicity)
       if (user?.referredBy) {
         const referrer = await storage.getUserById(user.referredBy);
         if (referrer) {
@@ -196,31 +188,8 @@ export async function registerRoutes(
     res.json({ success: true });
   });
 
-  // Automated ROI Task (Mock Trigger)
-  app.post("/api/cron/roi", async (req, res) => {
-    // In real app, this is a cron job. Here we can trigger it manually for testing.
-    const activeInvs = await storage.getActiveInvestments();
-    for (const inv of activeInvs) {
-      const dailyEarn = inv.amount * (inv.roi / 100);
-      const user = await storage.getUserById(inv.userId);
-      if (user) {
-        await storage.updateUserBalance(user.id, user.balance + dailyEarn, dailyEarn);
-        await storage.createTransaction({
-          userId: user.id,
-          username: user.username,
-          type: "ROI",
-          amount: dailyEarn,
-          status: "APPROVED"
-        });
-        const nextDays = inv.daysRemaining - 1;
-        await storage.updateInvestment(inv.id, { 
-          daysRemaining: nextDays,
-          status: nextDays <= 0 ? "COMPLETED" : "ACTIVE",
-          lastRoiDate: new Date()
-        });
-      }
-    }
-    res.json({ success: true });
+  app.post("/api/logout", (req, res) => {
+    req.session.destroy(() => res.json({ success: true }));
   });
 
   await seedDatabase();
