@@ -1,139 +1,103 @@
 import type { Express } from "express";
 import type { Server } from "http";
 import { storage } from "./storage";
-import { api } from "@shared/routes";
 import { z } from "zod";
+import session from "express-session";
+import MemoryStore from "memorystore";
+
+const SessionStore = MemoryStore(session);
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
   
-  // --- Assets ---
-  app.get(api.assets.list.path, async (req, res) => {
-    const assets = await storage.getAssets();
-    res.json(assets);
-  });
+  app.use(session({
+    cookie: { maxAge: 86400000 },
+    store: new SessionStore({ checkPeriod: 86400000 }),
+    resave: false,
+    saveUninitialized: false,
+    secret: process.env.SESSION_SECRET || "moneta-secret-dev"
+  }));
 
-  app.get(api.assets.get.path, async (req, res) => {
-    const id = parseInt(req.params.id);
-    if (isNaN(id)) return res.status(400).json({ message: "Invalid ID" });
-    const asset = await storage.getAsset(id);
-    if (!asset) return res.status(404).json({ message: "Asset not found" });
-    res.json(asset);
-  });
+  const REGIONS: Record<string, any> = {
+    "CO": { name: "Colombia", currency: "COP", flag: "🇨🇴", min_invest: 50000 },
+    "MX": { name: "Mexico", currency: "MXN", flag: "🇲🇽", min_invest: 200 },
+    "PE": { name: "Peru", currency: "PEN", flag: "🇵🇪", min_invest: 50 },
+    "DO": { name: "Dominican Rep.", "currency": "DOP", flag: "🇩🇴", min_invest: 1000 },
+  };
 
-  app.post(api.assets.create.path, async (req, res) => {
-    try {
-      const input = api.assets.create.input.parse(req.body);
-      const asset = await storage.createAsset(input);
-      res.status(201).json(asset);
-    } catch (e) {
-      if (e instanceof z.ZodError) {
-        res.status(400).json({ message: e.errors[0].message });
-      } else {
-        res.status(500).json({ message: "Internal Server Error" });
-      }
+  app.post("/api/login", async (req, res) => {
+    const { username, password } = req.body;
+    const user = await storage.getUserByUsername(username);
+    if (!user || user.password !== password) {
+      return res.status(401).json({ message: "Invalid credentials" });
     }
+    (req.session as any).userId = user.id;
+    res.json(user);
   });
 
-  app.put(api.assets.update.path, async (req, res) => {
-    try {
-      const id = parseInt(req.params.id);
-      const input = api.assets.update.input.parse(req.body);
-      const updated = await storage.updateAsset(id, input);
-      res.json(updated);
-    } catch (e) {
-      res.status(400).json({ message: "Update failed" });
-    }
+  app.get("/api/me", async (req, res) => {
+    const userId = (req.session as any).userId;
+    if (!userId) return res.status(401).json({ message: "Not logged in" });
+    const user = await storage.getUserByUsername((await db_getUserById(userId)).username); 
+    // Simplified for fast mode: direct fetch
+    const [fullUser] = await db_getUserById(userId);
+    res.json(fullUser);
   });
 
-  app.delete(api.assets.delete.path, async (req, res) => {
-    const id = parseInt(req.params.id);
-    await storage.deleteAsset(id);
-    res.status(204).send();
+  app.get("/api/dashboard", async (req, res) => {
+    const userId = (req.session as any).userId;
+    if (!userId) return res.status(401).json({ message: "Not logged in" });
+    
+    const [user] = await db_getUserById(userId);
+    const investments = await storage.getInvestments(userId);
+    const region = REGIONS[user.region];
+
+    res.json({ user, investments, region });
   });
 
-  // --- Transactions ---
-  app.get(api.transactions.list.path, async (req, res) => {
-    const txs = await storage.getTransactions();
-    res.json(txs);
+  app.post("/api/invest", async (req, res) => {
+    const userId = (req.session as any).userId;
+    if (!userId) return res.status(401).json({ message: "Not logged in" });
+
+    const { amount, roi } = req.body;
+    const [user] = await db_getUserById(userId);
+    const region = REGIONS[user.region];
+
+    if (amount < region.min_invest) return res.status(400).json({ message: "Below minimum" });
+    if (amount > user.balance) return res.status(400).json({ message: "Insufficient funds" });
+
+    await storage.updateUserBalance(userId, user.balance - amount);
+    const inv = await storage.createInvestment({ userId, amount, roi });
+    res.json(inv);
   });
 
-  app.post(api.transactions.create.path, async (req, res) => {
-    try {
-      const input = api.transactions.create.input.parse(req.body);
-      const tx = await storage.createTransaction(input);
-      res.status(201).json(tx);
-    } catch (e) {
-      res.status(400).json({ message: "Invalid transaction data" });
-    }
+  app.post("/api/logout", (req, res) => {
+    req.session.destroy(() => res.json({ success: true }));
   });
 
-  // --- Portfolio ---
-  app.get(api.portfolio.summary.path, async (req, res) => {
-    const summary = await storage.getPortfolioSummary();
-    res.json(summary);
-  });
+  // Helper for internal use in this file
+  async function db_getUserById(id: number) {
+    const { db } = await import("./db");
+    const { users } = await import("@shared/schema");
+    const { eq } = await import("drizzle-orm");
+    return await db.select().from(users).where(eq(users.id, id));
+  }
 
-  // --- Seed Data ---
   await seedDatabase();
-
   return httpServer;
 }
 
 async function seedDatabase() {
-  const assets = await storage.getAssets();
-  if (assets.length === 0) {
-    console.log("Seeding database...");
-    const aapl = await storage.createAsset({
-      symbol: "AAPL",
-      name: "Apple Inc.",
-      quantity: 10,
-      avgPrice: 150.00,
-      currentPrice: 175.50
+  const admin = await storage.getUserByUsername("admin");
+  if (!admin) {
+    await storage.createUser({
+      username: "admin",
+      password: "123",
+      name: "Charles Martineli",
+      region: "CO",
+      balance: 1500000.0
     });
-    
-    const tsla = await storage.createAsset({
-      symbol: "TSLA",
-      name: "Tesla, Inc.",
-      quantity: 5,
-      avgPrice: 200.00,
-      currentPrice: 195.20
-    });
-
-    const btc = await storage.createAsset({
-      symbol: "BTC",
-      name: "Bitcoin",
-      quantity: 0.1,
-      avgPrice: 40000.00,
-      currentPrice: 42500.00
-    });
-
-    // Create initial buy transactions for these
-    await storage.createTransaction({
-      assetId: aapl.id,
-      type: "buy",
-      quantity: 10,
-      price: 150.00,
-      date: new Date("2023-01-15")
-    });
-
-    await storage.createTransaction({
-      assetId: tsla.id,
-      type: "buy",
-      quantity: 5,
-      price: 200.00,
-      date: new Date("2023-03-10")
-    });
-
-    await storage.createTransaction({
-      assetId: btc.id,
-      type: "buy",
-      quantity: 0.1,
-      price: 40000.00,
-      date: new Date("2023-06-20")
-    });
-    console.log("Database seeded!");
   }
 }

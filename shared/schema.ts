@@ -8,7 +8,7 @@ export const users = pgTable("users", {
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
   name: text("name").notNull(),
-  region: text("region").notNull(), // 'CO', 'MX', 'PE', 'DO'
+  region: text("region").notNull(),
   balance: doublePrecision("balance").notNull().default(0),
 });
 
@@ -17,6 +17,25 @@ export const investments = pgTable("investments", {
   userId: integer("user_id").notNull(),
   amount: doublePrecision("amount").notNull(),
   roi: integer("roi").notNull(),
+  date: timestamp("date").notNull().defaultNow(),
+});
+
+export const assets = pgTable("assets", {
+  id: serial("id").primaryKey(),
+  symbol: text("symbol").notNull(),
+  name: text("name").notNull(),
+  quantity: doublePrecision("quantity").notNull().default(0),
+  avgPrice: doublePrecision("avg_price").notNull().default(0),
+  currentPrice: doublePrecision("current_price").notNull().default(0),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const transactions = pgTable("transactions", {
+  id: serial("id").primaryKey(),
+  assetId: integer("asset_id").notNull(),
+  type: text("type").notNull(),
+  quantity: doublePrecision("quantity").notNull(),
+  price: doublePrecision("price").notNull(),
   date: timestamp("date").notNull().defaultNow(),
 });
 
@@ -31,18 +50,31 @@ export const investmentsRelations = relations(investments, ({ one }) => ({
   }),
 }));
 
+export const assetsRelations = relations(assets, ({ many }) => ({
+  transactions: many(transactions),
+}));
+
+export const transactionsRelations = relations(transactions, ({ one }) => ({
+  asset: one(assets, {
+    fields: [transactions.assetId],
+    references: [assets.id],
+  }),
+}));
+
 export const insertUserSchema = createInsertSchema(users).omit({ id: true });
 export const insertInvestmentSchema = createInsertSchema(investments).omit({ id: true, date: true });
+export const insertAssetSchema = createInsertSchema(assets).omit({ id: true, updatedAt: true });
+export const insertTransactionSchema = createInsertSchema(transactions).omit({ id: true });
 
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type Investment = typeof investments.$inferSelect;
 export type InsertInvestment = z.infer<typeof insertInvestmentSchema>;
-
-// Region configuration type
-export interface RegionInfo {
-  name: string;
-  currency: string;
-  flag: string;
-  min_invest: number;
-}
+export type Asset = typeof assets.$inferSelect;
+export type Transaction = typeof transactions.$inferSelect;
+export type PortfolioSummary = {
+  totalValue: number;
+  totalCost: number;
+  totalGain: number;
+  totalGainPercent: number;
+};
