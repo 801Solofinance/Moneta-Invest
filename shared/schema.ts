@@ -3,48 +3,46 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { relations } from "drizzle-orm";
 
-export const assets = pgTable("assets", {
+export const users = pgTable("users", {
   id: serial("id").primaryKey(),
-  symbol: text("symbol").notNull(),
+  username: text("username").notNull().unique(),
+  password: text("password").notNull(),
   name: text("name").notNull(),
-  quantity: doublePrecision("quantity").notNull().default(0),
-  avgPrice: doublePrecision("avg_price").notNull().default(0),
-  currentPrice: doublePrecision("current_price").notNull().default(0), // Manually updated for MVP
-  updatedAt: timestamp("updated_at").defaultNow(),
+  region: text("region").notNull(), // 'CO', 'MX', 'PE', 'DO'
+  balance: doublePrecision("balance").notNull().default(0),
 });
 
-export const transactions = pgTable("transactions", {
+export const investments = pgTable("investments", {
   id: serial("id").primaryKey(),
-  assetId: integer("asset_id").notNull(),
-  type: text("type").notNull(), // 'buy' or 'sell'
-  quantity: doublePrecision("quantity").notNull(),
-  price: doublePrecision("price").notNull(),
+  userId: integer("user_id").notNull(),
+  amount: doublePrecision("amount").notNull(),
+  roi: integer("roi").notNull(),
   date: timestamp("date").notNull().defaultNow(),
 });
 
-export const assetsRelations = relations(assets, ({ many }) => ({
-  transactions: many(transactions),
+export const usersRelations = relations(users, ({ many }) => ({
+  investments: many(investments),
 }));
 
-export const transactionsRelations = relations(transactions, ({ one }) => ({
-  asset: one(assets, {
-    fields: [transactions.assetId],
-    references: [assets.id],
+export const investmentsRelations = relations(investments, ({ one }) => ({
+  user: one(users, {
+    fields: [investments.userId],
+    references: [users.id],
   }),
 }));
 
-export const insertAssetSchema = createInsertSchema(assets).omit({ id: true, updatedAt: true });
-export const insertTransactionSchema = createInsertSchema(transactions).omit({ id: true });
+export const insertUserSchema = createInsertSchema(users).omit({ id: true });
+export const insertInvestmentSchema = createInsertSchema(investments).omit({ id: true, date: true });
 
-export type Asset = typeof assets.$inferSelect;
-export type InsertAsset = z.infer<typeof insertAssetSchema>;
-export type Transaction = typeof transactions.$inferSelect;
-export type InsertTransaction = z.infer<typeof insertTransactionSchema>;
+export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type Investment = typeof investments.$inferSelect;
+export type InsertInvestment = z.infer<typeof insertInvestmentSchema>;
 
-// API Types
-export type PortfolioSummary = {
-  totalValue: number;
-  totalCost: number;
-  totalGain: number;
-  totalGainPercent: number;
-};
+// Region configuration type
+export interface RegionInfo {
+  name: string;
+  currency: string;
+  flag: string;
+  min_invest: number;
+}
