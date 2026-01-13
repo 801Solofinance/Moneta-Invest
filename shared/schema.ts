@@ -24,7 +24,7 @@ export const transactions = pgTable("transactions", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
   username: text("username"),
-  type: text("type").notNull(), // 'DEPOSIT', 'WITHDRAW', 'ROI', 'COMMISSION'
+  type: text("type").notNull(), 
   amount: doublePrecision("amount").notNull(),
   method: text("method"), 
   proof: text("proof"),
@@ -36,7 +36,7 @@ export const investments = pgTable("investments", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
   amount: doublePrecision("amount").notNull(),
-  roi: doublePrecision("roi").notNull(), // 4.5
+  roi: doublePrecision("roi").notNull(), 
   status: text("status").notNull().default("ACTIVE"),
   daysRemaining: integer("days_remaining").notNull().default(100),
   lastRoiDate: timestamp("last_roi_date").defaultNow(),
@@ -46,12 +46,6 @@ export const investments = pgTable("investments", {
 export const usersRelations = relations(users, ({ many, one }) => ({
   investments: many(investments),
   transactions: many(transactions),
-  referrer: one(users, {
-    fields: [users.referredBy],
-    references: [users.id],
-    relationName: "referrals"
-  }),
-  referrals: many(users, { relationName: "referrals" }),
 }));
 
 export const transactionsRelations = relations(transactions, ({ one }) => ({

@@ -1,6 +1,6 @@
 import { users, transactions, investments, type User, type InsertUser, type Transaction, type InsertTransaction, type Investment, type InsertInvestment } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
@@ -85,7 +85,6 @@ export class DatabaseStorage implements IStorage {
 
   async createInvestment(insertInvestment: InsertInvestment): Promise<Investment> {
     const [investment] = await db.insert(investments).values(insertInvestment).returning();
-    // Update user invested total
     await db.update(users)
       .set({ invested: sql`${users.invested} + ${insertInvestment.amount}` })
       .where(eq(users.id, insertInvestment.userId));

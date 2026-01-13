@@ -1,104 +1,178 @@
-import Layout from "@/components/layout";
-import { usePortfolioSummary } from "@/hooks/use-portfolio";
-import { PortfolioChart } from "@/components/PortfolioChart";
-import { AllocationChart } from "@/components/AllocationChart";
-import { TrendingUp, TrendingDown, DollarSign, Wallet } from "lucide-react";
-import { AddAssetDialog } from "@/components/AddAssetDialog";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Bell, LogOut, Plus, Minus, User, TrendingUp, ShieldCheck } from "lucide-react";
+import { useLocation, Link } from "wouter";
+import { cn } from "@/lib/utils";
 
-function StatCard({ title, value, subtext, icon: Icon, trend }: any) {
+export default function Dashboard() {
+  const [, setLocation] = useLocation();
+  const { data: dashData, isLoading } = useQuery({ 
+    queryKey: ["/api/dashboard"] 
+  });
+
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", "/api/logout");
+    },
+    onSuccess: () => {
+      queryClient.setQueryData(["/api/me"], null);
+      setLocation("/login");
+    }
+  });
+
+  if (isLoading) return (
+    <div className="flex h-screen items-center justify-center bg-[#080f1e]">
+      <div className="w-12 h-12 border-4 border-[#00c853] border-t-transparent rounded-full animate-spin"></div>
+    </div>
+  );
+
+  const { user, transactions, region } = dashData;
+
   return (
-    <div className="glass-card p-6 rounded-2xl relative overflow-hidden group hover:-translate-y-1 transition-transform duration-300">
-      <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-        <Icon className="w-24 h-24" />
-      </div>
-      <div className="relative z-10">
-        <p className="text-sm font-medium text-muted-foreground mb-1">{title}</p>
-        <h3 className="text-2xl font-bold font-display text-white">{value}</h3>
-        <div className="flex items-center gap-2 mt-2">
-          {trend && (
-            <span className={`text-xs font-bold px-1.5 py-0.5 rounded ${trend > 0 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
-              {trend > 0 ? '+' : ''}{trend}%
-            </span>
+    <div className="min-h-screen bg-[#080f1e] text-white pb-24">
+      <header className="px-6 py-4 flex justify-between items-center sticky top-0 bg-[#080f1e]/80 backdrop-blur-md z-50 border-b border-white/5">
+        <span className="font-black text-2xl tracking-tighter text-[#00c853]">MONETA</span>
+        <div className="flex items-center gap-4">
+          <Button variant="ghost" size="icon" className="text-white/60">
+            <Bell className="w-6 h-6" />
+          </Button>
+          {user.isAdmin && (
+            <Link href="/admin">
+              <Button size="icon" variant="ghost" className="text-[#ffab00] animate-pulse">
+                <ShieldCheck className="w-6 h-6" />
+              </Button>
+            </Link>
           )}
-          <span className="text-xs text-muted-foreground">{subtext}</span>
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            className="text-white/60"
+            onClick={() => logoutMutation.mutate()}
+          >
+            <LogOut className="w-6 h-6" />
+          </Button>
         </div>
-      </div>
+      </header>
+
+      <main className="px-6 py-6 max-w-lg mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+        <div className="space-y-1">
+          <h2 className="text-white/40 text-xs font-bold uppercase tracking-widest flex items-center gap-2">
+            Hola, {user.name} <span className="text-lg">{region.flag}</span>
+          </h2>
+        </div>
+
+        <Card className="bg-gradient-to-br from-[#2962ff] to-[#1565c0] border-none rounded-[2rem] p-8 shadow-[0_20px_50px_rgba(41,98,255,0.25)] relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl transition-all group-hover:bg-white/20"></div>
+          <div className="relative z-10 space-y-2 text-center">
+            <div className="text-white/70 text-sm font-medium">Saldo Total</div>
+            <div className="text-5xl font-black tracking-tighter tabular-nums">
+              <span className="text-2xl mr-1 font-bold opacity-60">{region.symbol}</span>
+              {user.balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </div>
+            <div className="text-[10px] uppercase font-bold tracking-[0.2em] text-white/50 pt-2 flex items-center justify-center gap-1">
+              <TrendingUp className="w-3 h-3 text-[#00c853]" /> Ganancias diarias automáticas
+            </div>
+          </div>
+        </Card>
+
+        <div className="grid grid-cols-2 gap-4">
+          <Button className="h-16 bg-[#00c853] hover:bg-[#00a846] text-white font-bold rounded-2xl text-lg flex items-center gap-3 shadow-lg shadow-[#00c853]/20">
+            <Plus className="w-6 h-6" /> Recargar
+          </Button>
+          <Button className="h-16 bg-[#2962ff] hover:bg-[#1565c0] text-white font-bold rounded-2xl text-lg flex items-center gap-3 shadow-lg shadow-[#2962ff]/20">
+            <Minus className="w-6 h-6" /> Retirar
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <Card className="bg-[#111a2e] border-white/5 rounded-2xl p-5">
+            <div className="text-white/40 text-[10px] uppercase font-bold tracking-widest mb-1">Invertido</div>
+            <div className="text-xl font-bold tabular-nums">
+              <span className="text-xs mr-1 opacity-50">{region.symbol}</span>
+              {user.invested.toLocaleString()}
+            </div>
+          </Card>
+          <Card className="bg-[#111a2e] border-white/5 rounded-2xl p-5">
+            <div className="text-white/40 text-[10px] uppercase font-bold tracking-widest mb-1">Total Ganado</div>
+            <div className="text-xl font-bold tabular-nums text-[#00c853]">
+              <span className="text-xs mr-1 opacity-50">{region.symbol}</span>
+              {user.totalEarned.toLocaleString()}
+            </div>
+          </Card>
+        </div>
+        
+        <div className="space-y-4">
+          <div className="flex justify-between items-center px-1">
+            <h4 className="font-bold text-lg">Historial Reciente</h4>
+            <Button variant="link" className="text-[#00c853] p-0 text-xs font-bold uppercase tracking-widest">Ver todo</Button>
+          </div>
+          
+          <div className="space-y-3">
+            {transactions.length > 0 ? (
+              transactions.map((tx: any) => (
+                <Card key={tx.id} className="bg-[#111a2e] border-white/5 rounded-2xl p-4 transition-all hover:bg-[#1a253a]">
+                  <div className="flex justify-between items-center">
+                    <div className="flex items-center gap-3">
+                      <div className={cn(
+                        "w-10 h-10 rounded-full flex items-center justify-center",
+                        tx.type === "DEPOSIT" ? "bg-[#00c853]/10 text-[#00c853]" : "bg-[#2962ff]/10 text-[#2962ff]"
+                      )}>
+                        {tx.type === "DEPOSIT" ? <Plus className="w-5 h-5" /> : <Minus className="w-5 h-5" />}
+                      </div>
+                      <div className="space-y-0.5">
+                        <div className="font-bold text-sm">{tx.type}</div>
+                        <div className="text-[10px] text-white/30 uppercase font-bold">{tx.method || "System"}</div>
+                      </div>
+                    </div>
+                    <div className="text-right space-y-1">
+                      <div className="font-bold tabular-nums">
+                        {tx.type === "DEPOSIT" ? "+" : "-"}{region.symbol}{tx.amount}
+                      </div>
+                      <Badge variant="outline" className={cn(
+                        "text-[10px] uppercase font-bold px-2 py-0 border-none",
+                        tx.status === "APPROVED" ? "bg-[#00c853]/20 text-[#00c853]" : 
+                        tx.status === "PENDING" ? "bg-[#ffab00]/20 text-[#ffab00]" : 
+                        "bg-[#ff5252]/20 text-[#ff5252]"
+                      )}>
+                        {tx.status}
+                      </Badge>
+                    </div>
+                  </div>
+                </Card>
+              ))
+            ) : (
+              <p className="text-center text-white/20 py-8 font-medium italic">Sin movimientos recientes.</p>
+            )}
+          </div>
+        </div>
+      </main>
+
+      <nav className="fixed bottom-0 left-0 right-0 h-20 bg-[#0b1221]/90 backdrop-blur-xl border-t border-white/5 flex justify-around items-center px-6 z-50 rounded-t-[2.5rem] shadow-[0_-10px_40px_rgba(0,0,0,0.5)]">
+        <NavItem icon={<TrendingUp className="w-6 h-6" />} label="Inicio" active />
+        <NavItem icon={<Plus className="w-6 h-6" />} label="Recargar" />
+        <NavItem icon={<Minus className="w-6 h-6" />} label="Retirar" />
+        <NavItem icon={<User className="w-6 h-6" />} label="Perfil" />
+      </nav>
     </div>
   );
 }
 
-export default function Dashboard() {
-  const { data: summary, isLoading } = usePortfolioSummary();
-
-  if (isLoading) {
-    return (
-      <Layout>
-        <div className="animate-pulse space-y-8">
-          <div className="h-8 w-48 bg-card rounded" />
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="h-32 bg-card rounded-2xl" />
-            <div className="h-32 bg-card rounded-2xl" />
-            <div className="h-32 bg-card rounded-2xl" />
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="h-80 lg:col-span-2 bg-card rounded-2xl" />
-            <div className="h-80 bg-card rounded-2xl" />
-          </div>
-        </div>
-      </Layout>
-    );
-  }
-
-  const totalValue = summary?.totalValue || 0;
-  const totalCost = summary?.totalCost || 0;
-  const totalGain = summary?.totalGain || 0;
-  const gainPercent = summary?.totalGainPercent || 0;
-
+function NavItem({ icon, label, active = false }: { icon: React.ReactNode, label: string, active?: boolean }) {
   return (
-    <Layout>
-      <div className="space-y-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-display font-bold text-white">Dashboard</h1>
-            <p className="text-muted-foreground mt-1">Welcome back, here's your portfolio overview.</p>
-          </div>
-          <AddAssetDialog />
-        </div>
-
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <StatCard 
-            title="Total Balance" 
-            value={`$${totalValue.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
-            trend={gainPercent.toFixed(2)}
-            subtext="all time return"
-            icon={Wallet}
-          />
-          <StatCard 
-            title="Total Gain/Loss" 
-            value={`$${Math.abs(totalGain).toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
-            trend={null}
-            subtext={totalGain >= 0 ? "Profit" : "Loss"}
-            icon={totalGain >= 0 ? TrendingUp : TrendingDown}
-          />
-          <StatCard 
-            title="Total Invested" 
-            value={`$${totalCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
-            subtext="capital deployed"
-            icon={DollarSign}
-          />
-        </div>
-
-        {/* Charts Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2">
-            <PortfolioChart />
-          </div>
-          <div>
-            <AllocationChart />
-          </div>
-        </div>
+    <div className={cn(
+      "flex flex-col items-center gap-1 transition-all duration-300 cursor-pointer group",
+      active ? "text-[#00c853]" : "text-white/30 hover:text-white/60"
+    )}>
+      <div className={cn(
+        "p-2 rounded-xl transition-all",
+        active ? "bg-[#00c853]/10" : "group-hover:bg-white/5"
+      )}>
+        {icon}
       </div>
-    </Layout>
+      <span className="text-[10px] font-bold uppercase tracking-tighter">{label}</span>
+    </div>
   );
 }
