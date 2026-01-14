@@ -159,4 +159,4 @@ if __name__ == "__main__":
     scheduler.add_job(id='profit_job', func=distribute_daily_profits, trigger='interval', seconds=86400)
     scheduler.init_app(app)
     scheduler.start()
-    app.run(host='0.0.0.0', port=8080)
+    app.run(host='0.0.0.0', port=5000)
