@@ -204,8 +204,8 @@ LOGIN_HTML = """
 
             <form method="POST" data-testid="form-login">
                 <div class="form-group">
-                    <label class="label">Usuario</label>
-                    <input type="text" name="username" class="input" placeholder="Tu nombre de usuario" required data-testid="input-username">
+                    <label class="label">Usuario, Correo o Telefono</label>
+                    <input type="text" name="login_input" class="input" placeholder="Usuario, Correo o Telefono" required data-testid="input-login">
                 </div>
                 <div class="form-group">
                     <label class="label">Contrasena</label>
@@ -742,24 +742,24 @@ ADMIN_HTML = """
 # ==============================================================================
 
 @app.route('/', methods=['GET', 'POST'])
+@app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        username = request.form.get('username')
+        login_input = request.form.get('login_input')
         password = request.form.get('password')
         
-        user = User.query.filter_by(username=username).first()
+        user = User.query.filter(
+            (User.username == login_input) | 
+            (User.email == login_input) | 
+            (User.phone == login_input)
+        ).first()
         
         if user and check_password_hash(user.password, password):
             session['user_id'] = user.id
             session['is_admin'] = user.is_admin
-            
-            if user.is_admin:
-                return redirect(url_for('admin_panel'))
-            
-            flash('Bienvenido de nuevo!', 'success')
-            return redirect(url_for('dashboard'))
-        else:
-            flash('Usuario o contrasena incorrectos', 'error')
+            return redirect(url_for('admin_panel' if user.is_admin else 'dashboard'))
+        
+        flash('Credenciales incorrectas.', 'error')
             
     return render_template_string(LOGIN_HTML)
 
