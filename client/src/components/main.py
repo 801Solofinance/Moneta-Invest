@@ -430,6 +430,16 @@ def withdraw():
     flash('Módulo en mantenimiento.', 'info')
     return redirect(url_for('dashboard'))
 
+def process_daily_profits():
+    active_investments = Investment.query.filter_by(status="ACTIVE").all()
+    for inv in active_investments:
+        profit = inv.amount * inv.daily_rate
+        user = User.query.get(inv.user_id)
+        user.balance += profit
+        user.total_earned += profit
+    db.session.commit()
+    print("Daily profits processed for all users.")
+
 @app.route('/invest', methods=['GET', 'POST'])
 def invest():
     if 'user_id' not in session: return redirect(url_for('login'))
