@@ -44,6 +44,15 @@ class Transaction(db.Model):
     status = db.Column(db.String(20), default="PENDING")
     date = db.Column(db.DateTime, default=datetime.datetime.utcnow)
 
+class Investment(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    plan_name = db.Column(db.String(50))
+    amount = db.Column(db.Float, nullable=False)
+    daily_rate = db.Column(db.Float)
+    start_date = db.Column(db.DateTime, default=datetime.datetime.utcnow)
+    status = db.Column(db.String(20), default="ACTIVE")
+
 # ==============================================================================
 # [2] REGIONAL CONFIGURATION
 # ==============================================================================
@@ -420,6 +429,42 @@ def deposit():
 def withdraw():
     flash('Módulo en mantenimiento.', 'info')
     return redirect(url_for('dashboard'))
+
+@app.route('/invest', methods=['GET', 'POST'])
+def invest():
+    if 'user_id' not in session: return redirect(url_for('login'))
+    user = User.query.get(session['user_id'])
+    region_data = REGIONAL_CONFIG.get(user.region, REGIONAL_CONFIG['CO'])
+
+    if request.method == 'POST':
+        amount_str = request.form.get('amount', '')
+        try:
+            amount = float(amount_str)
+            if not math.isfinite(amount):
+                flash('Monto no válido', 'error')
+                return redirect(url_for('invest'))
+        except (ValueError, TypeError):
+            flash('Monto no válido', 'error')
+            return redirect(url_for('invest'))
+        
+        if user.balance >= amount and amount >= 10:
+            user.balance -= amount
+            user.invested += amount
+            
+            new_inv = Investment(
+                user_id=user.id,
+                plan_name="Plan Pro 5%",
+                amount=amount,
+                daily_rate=0.05
+            )
+            db.session.add(new_inv)
+            db.session.commit()
+            flash(f'¡Inversión de {amount} exitosa!', 'success')
+            return redirect(url_for('dashboard'))
+        else:
+            flash('Saldo insuficiente (Mínimo 10)', 'error')
+            
+    return render_template_string(INVEST_HTML, user=user, region=region_data)
 
 # --- ADMIN ROUTES ---
 
