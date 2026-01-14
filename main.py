@@ -187,6 +187,10 @@ DASHBOARD_HTML = """
             </div>
             <div style="font-size: 0.8rem; opacity: 0.7;">{{ region.name }} ({{ region.currency }})</div>
         </div>
+        
+        <a href="/payment-methods" class="btn" style="background: linear-gradient(135deg, #1a253a 0%, #2d3748 100%); border: 1px solid #3d4a5c; margin-top: 15px;" data-testid="button-configure">
+            &#9881; Configurar Metodos de Pago
+        </a>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 20px 0;">
             <a href="/deposit" class="btn btn-green" data-testid="button-deposit">+ Recargar</a>
@@ -313,6 +317,14 @@ WITHDRAW_HTML = """
                 </div>
             </div>
         </div>
+        
+        <div class="card" id="saved-methods-container">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <h4 style="margin: 0;">Metodos Guardados</h4>
+                <a href="/payment-methods" style="color: var(--green); font-size: 0.8rem;" data-testid="link-configure">&#9881; Configurar</a>
+            </div>
+            <div id="saved-methods-list"></div>
+        </div>
 
         <form method="POST" class="card" data-testid="form-withdraw">
             <h3>Solicitar Retiro</h3>
@@ -320,7 +332,11 @@ WITHDRAW_HTML = """
             <input type="number" name="amount" class="input" placeholder="0.00" step="0.01" required data-testid="input-amount">
             
             <label>Cuenta destino</label>
-            <input type="text" name="bank_account" class="input" placeholder="Numero de cuenta o wallet" required data-testid="input-account">
+            <select name="method_select" id="method-select" class="input" data-testid="select-method">
+                <option value="">-- Seleccionar metodo guardado --</option>
+            </select>
+            <input type="hidden" name="bank_account" id="bank-account-input">
+            <input type="text" id="manual-account" class="input" placeholder="O ingresa manualmente: cuenta o wallet" data-testid="input-manual-account">
             
             <button type="submit" class="btn btn-green" data-testid="button-submit">Solicitar Retiro</button>
         </form>
@@ -329,6 +345,271 @@ WITHDRAW_HTML = """
             Los retiros son procesados en 24-48 horas habiles.
         </div>
     </div>
+    <script>
+        const userId = '{{ user.id }}';
+        const storageKey = 'userPaymentMethods_' + userId;
+        
+        function loadSavedMethods() {
+            const methods = JSON.parse(localStorage.getItem(storageKey) || '[]');
+            const listEl = document.getElementById('saved-methods-list');
+            const selectEl = document.getElementById('method-select');
+            
+            if (methods.length === 0) {
+                listEl.innerHTML = '<p style="color: #666; font-size: 0.85rem; text-align: center;">No tienes metodos guardados. <a href="/payment-methods" style="color: var(--green);">Agregar</a></p>';
+            } else {
+                listEl.innerHTML = methods.map((m, i) => {
+                    if (m.type === 'bank') {
+                        return '<div style="padding: 8px; background: #0d1626; border-radius: 8px; margin-bottom: 5px; font-size: 0.85rem;"><span style="color: var(--green);">&#127974;</span> ' + m.bank + ' - ' + m.account + '</div>';
+                    } else {
+                        return '<div style="padding: 8px; background: #0d1626; border-radius: 8px; margin-bottom: 5px; font-size: 0.85rem;"><span style="color: var(--green);">&#129689;</span> USDT - ' + m.wallet.substring(0,10) + '...</div>';
+                    }
+                }).join('');
+                
+                methods.forEach((m, i) => {
+                    const opt = document.createElement('option');
+                    if (m.type === 'bank') {
+                        opt.value = 'BANK:' + m.bank + ':' + m.account + ':' + m.holder;
+                        opt.textContent = '&#127974; ' + m.bank + ' - ' + m.account;
+                    } else {
+                        opt.value = 'USDT:' + m.wallet;
+                        opt.textContent = '&#129689; USDT - ' + m.wallet.substring(0,10) + '...';
+                    }
+                    selectEl.appendChild(opt);
+                });
+            }
+        }
+        
+        document.getElementById('method-select').addEventListener('change', function() {
+            document.getElementById('bank-account-input').value = this.value;
+            if (this.value) {
+                document.getElementById('manual-account').value = '';
+            }
+        });
+        
+        document.getElementById('manual-account').addEventListener('input', function() {
+            document.getElementById('bank-account-input').value = this.value;
+            document.getElementById('method-select').value = '';
+        });
+        
+        document.querySelector('form').addEventListener('submit', function(e) {
+            const bankAccount = document.getElementById('bank-account-input').value || document.getElementById('manual-account').value;
+            if (!bankAccount) {
+                e.preventDefault();
+                Swal.fire({icon: 'error', title: 'Selecciona o ingresa una cuenta destino', background: '#111a2e', color: '#fff', confirmButtonColor: '#00c853'});
+                return false;
+            }
+            document.getElementById('bank-account-input').value = bankAccount;
+        });
+        
+        loadSavedMethods();
+    </script>
+    """ + FLASH_JS + """
+</body></html>
+"""
+
+PAYMENT_METHODS_HTML = """
+<!DOCTYPE html><html><head>""" + COMMON_HEAD + """
+<style>
+    .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 200; justify-content: center; align-items: center; }
+    .modal-overlay.active { display: flex; }
+    .modal-content { background: var(--card-bg); border-radius: 16px; padding: 25px; width: 90%; max-width: 400px; max-height: 80vh; overflow-y: auto; }
+    .method-option { padding: 20px; background: #0d1626; border-radius: 12px; margin-bottom: 10px; cursor: pointer; border: 2px solid transparent; transition: all 0.3s; }
+    .method-option:hover { border-color: var(--green); }
+    .method-card { background: #0d1626; border-radius: 12px; padding: 15px; margin-bottom: 10px; position: relative; }
+    .delete-btn { position: absolute; top: 10px; right: 10px; background: var(--danger); border: none; color: white; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-size: 0.8rem; }
+</style>
+</head>
+<body>
+    <div class="header">
+        <a href="/dashboard" data-testid="button-back" style="color: var(--green);">&#8592; Volver</a>
+        <span style="font-weight: bold;">Metodos de Pago</span>
+        <span></span>
+    </div>
+    <div class="container slide-in">
+        <div class="card text-center">
+            <div style="font-size: 2rem;">&#128179;</div>
+            <div>Configura tus metodos de retiro</div>
+            <div style="color: #aaa; font-size: 0.8rem;">Estos metodos estaran disponibles en todas las monedas</div>
+        </div>
+        
+        <h4>Metodos Guardados</h4>
+        <div id="methods-list"></div>
+        
+        <button class="btn btn-green" onclick="openAddModal()" data-testid="button-add-method">+ Agregar Nuevo Metodo</button>
+    </div>
+    
+    <!-- Selection Modal -->
+    <div class="modal-overlay" id="select-modal">
+        <div class="modal-content slide-in">
+            <h3 style="margin-top: 0; text-align: center;">Seleccionar Tipo</h3>
+            <div class="method-option" onclick="showBankForm()" data-testid="option-bank">
+                <div style="font-size: 1.5rem; margin-bottom: 5px;">&#127974;</div>
+                <div style="font-weight: bold;">Transferencia Bancaria</div>
+                <div style="font-size: 0.8rem; color: #aaa;">Agrega una cuenta bancaria local</div>
+            </div>
+            <div class="method-option" onclick="showUsdtForm()" data-testid="option-usdt">
+                <div style="font-size: 1.5rem; margin-bottom: 5px;">&#129689;</div>
+                <div style="font-weight: bold;">USDT (BEP20)</div>
+                <div style="font-size: 0.8rem; color: #aaa;">Agrega una billetera crypto</div>
+            </div>
+            <button class="btn" style="background: #2d3748; margin-top: 10px;" onclick="closeModals()">Cancelar</button>
+        </div>
+    </div>
+    
+    <!-- Bank Form Modal -->
+    <div class="modal-overlay" id="bank-modal">
+        <div class="modal-content slide-in">
+            <h3 style="margin-top: 0; text-align: center;">&#127974; Cuenta Bancaria</h3>
+            <form id="bank-form">
+                <label>Banco</label>
+                <input type="text" class="input" id="bank-name" placeholder="Ej: Bancolombia, BBVA..." required data-testid="input-bank-name">
+                
+                <label>Tipo de Cuenta</label>
+                <select class="input" id="account-type" data-testid="select-account-type">
+                    <option value="Ahorros">Ahorros</option>
+                    <option value="Corriente">Corriente</option>
+                </select>
+                
+                <label>Numero de Cuenta</label>
+                <input type="text" class="input" id="account-number" placeholder="Numero de cuenta" required data-testid="input-account-number">
+                
+                <label>Titular</label>
+                <input type="text" class="input" id="holder-name" placeholder="Nombre completo del titular" required data-testid="input-holder-name">
+                
+                <label>Documento/ID</label>
+                <input type="text" class="input" id="document-id" placeholder="Cedula o documento" required data-testid="input-document-id">
+                
+                <button type="submit" class="btn btn-green" data-testid="button-save-bank">Guardar Metodo</button>
+            </form>
+            <button class="btn" style="background: #2d3748;" onclick="closeModals()">Cancelar</button>
+        </div>
+    </div>
+    
+    <!-- USDT Form Modal -->
+    <div class="modal-overlay" id="usdt-modal">
+        <div class="modal-content slide-in">
+            <h3 style="margin-top: 0; text-align: center;">&#129689; Billetera USDT</h3>
+            <form id="usdt-form">
+                <label>Red</label>
+                <input type="text" class="input" value="BEP20 (BNB Smart Chain)" readonly style="opacity: 0.7;" data-testid="input-network">
+                
+                <label>Direccion de Billetera</label>
+                <input type="text" class="input" id="wallet-address" placeholder="0x..." required data-testid="input-wallet-address">
+                
+                <button type="submit" class="btn btn-green" data-testid="button-save-usdt">Guardar Metodo</button>
+            </form>
+            <button class="btn" style="background: #2d3748;" onclick="closeModals()">Cancelar</button>
+        </div>
+    </div>
+    
+    <script>
+        const userId = '{{ user.id }}';
+        const storageKey = 'userPaymentMethods_' + userId;
+        
+        function getMethods() {
+            return JSON.parse(localStorage.getItem(storageKey) || '[]');
+        }
+        
+        function saveMethods(methods) {
+            localStorage.setItem(storageKey, JSON.stringify(methods));
+            renderMethods();
+        }
+        
+        function renderMethods() {
+            const methods = getMethods();
+            const listEl = document.getElementById('methods-list');
+            
+            if (methods.length === 0) {
+                listEl.innerHTML = '<div class="card text-center" style="color: #666;"><p>No tienes metodos guardados.</p></div>';
+                return;
+            }
+            
+            listEl.innerHTML = methods.map((m, i) => {
+                if (m.type === 'bank') {
+                    return '<div class="method-card" data-testid="method-card-' + i + '"><button class="delete-btn" onclick="deleteMethod(' + i + ')" data-testid="button-delete-' + i + '">X</button><div style="display: flex; align-items: center; gap: 10px;"><span style="font-size: 1.5rem;">&#127974;</span><div><div style="font-weight: bold;">' + m.bank + '</div><div style="font-size: 0.8rem; color: #aaa;">' + m.accountType + ' - ' + m.account + '</div><div style="font-size: 0.8rem; color: #aaa;">Titular: ' + m.holder + '</div></div></div></div>';
+                } else {
+                    return '<div class="method-card" data-testid="method-card-' + i + '"><button class="delete-btn" onclick="deleteMethod(' + i + ')" data-testid="button-delete-' + i + '">X</button><div style="display: flex; align-items: center; gap: 10px;"><span style="font-size: 1.5rem;">&#129689;</span><div><div style="font-weight: bold;">USDT (BEP20)</div><div style="font-size: 0.8rem; color: #aaa; word-break: break-all;">' + m.wallet + '</div></div></div></div>';
+                }
+            }).join('');
+        }
+        
+        function deleteMethod(index) {
+            Swal.fire({
+                title: 'Eliminar metodo?',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#ff5252',
+                cancelButtonColor: '#2d3748',
+                confirmButtonText: 'Si, eliminar',
+                cancelButtonText: 'Cancelar',
+                background: '#111a2e',
+                color: '#fff'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    const methods = getMethods();
+                    methods.splice(index, 1);
+                    saveMethods(methods);
+                    Swal.fire({icon: 'success', title: 'Metodo eliminado', background: '#111a2e', color: '#fff', confirmButtonColor: '#00c853'});
+                }
+            });
+        }
+        
+        function openAddModal() {
+            document.getElementById('select-modal').classList.add('active');
+        }
+        
+        function closeModals() {
+            document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+        }
+        
+        function showBankForm() {
+            closeModals();
+            document.getElementById('bank-modal').classList.add('active');
+        }
+        
+        function showUsdtForm() {
+            closeModals();
+            document.getElementById('usdt-modal').classList.add('active');
+        }
+        
+        document.getElementById('bank-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const methods = getMethods();
+            methods.push({
+                type: 'bank',
+                bank: document.getElementById('bank-name').value,
+                accountType: document.getElementById('account-type').value,
+                account: document.getElementById('account-number').value,
+                holder: document.getElementById('holder-name').value,
+                document: document.getElementById('document-id').value
+            });
+            saveMethods(methods);
+            closeModals();
+            this.reset();
+            Swal.fire({icon: 'success', title: 'Cuenta bancaria guardada', background: '#111a2e', color: '#fff', confirmButtonColor: '#00c853'});
+        });
+        
+        document.getElementById('usdt-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const wallet = document.getElementById('wallet-address').value;
+            if (!wallet.startsWith('0x') || wallet.length < 40) {
+                Swal.fire({icon: 'error', title: 'Direccion de wallet invalida', background: '#111a2e', color: '#fff', confirmButtonColor: '#00c853'});
+                return;
+            }
+            const methods = getMethods();
+            methods.push({
+                type: 'usdt',
+                network: 'BEP20',
+                wallet: wallet
+            });
+            saveMethods(methods);
+            closeModals();
+            this.reset();
+            Swal.fire({icon: 'success', title: 'Wallet USDT guardada', background: '#111a2e', color: '#fff', confirmButtonColor: '#00c853'});
+        });
+        
+        renderMethods();
+    </script>
     """ + FLASH_JS + """
 </body></html>
 """
@@ -507,6 +788,13 @@ def withdraw():
     
     region_data = REGIONAL_CONFIG.get(user.region, REGIONAL_CONFIG['CO'])
     return render_template_string(WITHDRAW_HTML, user=user, region=region_data)
+
+@app.route('/payment-methods')
+def payment_methods():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    user = User.query.get(session['user_id'])
+    return render_template_string(PAYMENT_METHODS_HTML, user=user)
 
 # --- ADMIN ROUTES ---
 @app.route('/admin')

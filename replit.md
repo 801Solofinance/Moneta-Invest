@@ -2,7 +2,7 @@
 
 ## Overview
 
-Moneta is a fintech-style investment portfolio tracking application with multi-regional support. It allows users to manage deposits, withdrawals, and investments across different Latin American regions (Colombia, Peru, Dominican Republic, Mexico). The app features a dark-themed financial dashboard with portfolio visualization, transaction history, and user authentication.
+Moneta is a fintech-style investment portfolio tracking application with multi-regional support. It allows users to manage deposits, withdrawals, and investments across different Latin American regions (Colombia, Peru, Dominican Republic, Mexico). The app features a dark-themed "Digital Twilight" financial dashboard with animated UI, transaction history, and user authentication.
 
 ## User Preferences
 
@@ -10,62 +10,62 @@ Preferred communication style: Simple, everyday language.
 
 ## System Architecture
 
-### Frontend Architecture
-- **Framework**: React 18 with TypeScript
-- **Routing**: Wouter (lightweight React router)
-- **State Management**: TanStack React Query for server state
-- **Styling**: Tailwind CSS with custom fintech dark theme (deep blues and emeralds)
-- **UI Components**: shadcn/ui component library (New York style variant)
-- **Charts**: Recharts for financial visualizations (area charts, pie charts)
-- **Forms**: React Hook Form with Zod validation
+### Application Stack
+- **Framework**: Python Flask with server-side templates
+- **Database**: SQLite with Flask-SQLAlchemy ORM
+- **Session Management**: Flask session with secure secret key from environment variable
+- **Password Security**: Werkzeug password hashing (generate_password_hash, check_password_hash)
 
-### Backend Architecture
-- **Runtime**: Node.js with Express.js
-- **Language**: TypeScript (ES modules)
-- **Build Tool**: esbuild for server bundling, Vite for client
-- **Session Management**: express-session with MemoryStore (development) / connect-pg-simple (production ready)
+### Frontend
+- **Templating**: Jinja2 render_template_string
+- **Styling**: Custom CSS with "Digital Twilight" theme (Midnight Blue #080f1e, Card #111a2e, Green #00c853, Blue #2962ff)
+- **Animations**: Animate.css for slide-in effects
+- **Notifications**: SweetAlert2 for popup alerts
+- **Font**: Poppins (Google Fonts)
+- **Client Storage**: localStorage for payment methods configuration
 
-### Data Storage
-- **Database**: PostgreSQL with Drizzle ORM
-- **Schema Location**: `shared/schema.ts` - contains users, transactions, and investments tables
-- **Migrations**: Drizzle Kit for schema migrations (`npm run db:push`)
+### Database Models
+- **User**: id, username, password, phone, region, balance, invested, total_earned, is_admin
+- **Transaction**: id, user_id, type, amount, method, proof, status, date
 
-### Authentication
-- Session-based authentication stored in memory (MemoryStore)
-- Simple username/password verification (passwords stored as plaintext - needs improvement for production)
-- Admin flag on user records for administrative access
+### Key Routes
+- `/` or `/login`: User login page
+- `/register`: User registration
+- `/dashboard`: Main user dashboard with balance card
+- `/deposit`: Deposit page with bank transfer and USDT info
+- `/withdraw`: Withdrawal page with saved payment methods integration
+- `/payment-methods`: Payment methods configuration (localStorage based)
+- `/admin`: Admin panel for transaction approval
 
-### API Structure
-- REST API endpoints under `/api/*`
-- Routes defined in `server/routes.ts`
-- Shared route definitions with Zod schemas in `shared/routes.ts`
-- Key endpoints: `/api/login`, `/api/register`, `/api/me`, transaction and investment CRUD
-
-### Key Design Patterns
-- **Monorepo Structure**: Client code in `client/`, server in `server/`, shared types in `shared/`
-- **Path Aliases**: `@/` for client source, `@shared/` for shared code
-- **Storage Interface**: `IStorage` interface in `server/storage.ts` abstracts database operations
-- **Type Safety**: Drizzle-Zod for automatic schema-to-validation generation
-
-## External Dependencies
-
-### Database
-- **PostgreSQL**: Primary database, connection via `DATABASE_URL` environment variable
-- **Drizzle ORM**: Type-safe database queries and migrations
-
-### UI Libraries
-- **Radix UI**: Accessible component primitives (dialogs, dropdowns, forms, etc.)
-- **Recharts**: Financial chart visualizations
-- **Lucide React**: Icon library
-- **date-fns**: Date formatting utilities
-
-### Development Tools
-- **Vite**: Frontend development server with HMR
-- **esbuild**: Fast production bundling for server
-- **tsx**: TypeScript execution for development
+### Payment Methods Feature
+- Accessed via "Configurar Metodos de Pago" button on dashboard
+- Supports two method types:
+  - **Bank Transfer**: Banco, Tipo de Cuenta, Numero de Cuenta, Titular, Documento/ID
+  - **USDT (BEP20)**: Network (auto-filled), Wallet Address
+- Data stored in localStorage under key `userPaymentMethods_{userId}`
+- Methods displayed on withdraw page with dropdown selection
 
 ### Regional Configuration
 The app supports multiple Latin American regions with region-specific:
 - Currency symbols and formatting (COP, PEN, DOP, MXN)
-- Bank transfer information for deposits
-- Crypto wallet (USDT BEP20) for cross-region payments
+- Bank transfer information for deposits:
+  - **Colombia (CO)**: Bancolombia, Jose Jimenez, Account: 00100007120, Ahorro
+  - **Peru (PE)**: Plin, CASTILLO BLAYDER, Account: 953401571, Movil
+  - **Dominican Rep. (DO)**: USDT only
+  - **Mexico (MX)**: USDT only
+- USDT Wallet: 0xa1b498b062bc8fe0fdb6b6633519e7970e5f7eb8 (BEP20)
+
+### Admin Panel
+- Access: admin / admin123
+- View pending transactions (deposits and withdrawals)
+- Approve or reject transactions
+- User count and pending count display
+
+## File Structure
+
+- `main.py`: Main Flask application with all routes, models, and templates
+- `instance/moneta.db`: SQLite database file
+
+## Environment Variables
+
+- `SESSION_SECRET`: Secret key for Flask session (optional, has fallback)
