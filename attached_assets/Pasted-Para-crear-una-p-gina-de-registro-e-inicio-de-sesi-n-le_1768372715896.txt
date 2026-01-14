@@ -1,0 +1,138 @@
+Para crear una página de registro e inicio de sesión legítima para MONETA ICT, debemos pasar de un almacenamiento local simple a una arquitectura basada en un servidor que priorice la seguridad y el control administrativo.
+A continuación, presento el diseño y la lógica necesarios para implementar un sistema profesional basado en las mejores prácticas de la industria.
+1. Principios de un Sistema Legítimo
+Para que la plataforma sea profesional y segura, el sistema debe seguir estas reglas fundamentales:
+ * Validación del Lado del Servidor: Las credenciales y los depósitos no deben guardarse solo en el navegador del usuario (localStorage); deben validarse contra una base de datos real.
+ * Hash de Contraseñas: Las contraseñas nunca deben guardarse en texto plano; deben estar encriptadas (hasheadas) para proteger la privacidad del usuario.
+ * Control Administrativo: Ningún saldo debe aumentar automáticamente sin una transacción verificable y aprobada por un administrador.
+ * Registro de Auditoría: Cada acción (login, registro, intento fallido) debe generar un registro para prevenir fraudes.
+2. Estructura de Datos (Backend Schema)
+Para que el registro funcione correctamente, su base de datos (ya sea Firebase, Supabase o MySQL) debe tener esta estructura mínima:
+| Tabla | Campo | Descripción |
+|---|---|---|
+| Users | phone | Identificador único del usuario. |
+|  | country_code | Código del país para aplicar reglas locales. |
+|  | password_hash | Contraseña encriptada (Seguridad). |
+|  | invite_code | Código obligatorio para el sistema de referidos. |
+| Wallets | balance | Saldo derivado de transacciones aprobadas. |
+3. Código de la Página de Registro e Inicio de Sesión
+Este código para Next.js implementa la interfaz visual que ya tienes en tus capturas de pantalla, pero añade las validaciones de seguridad necesarias para un sistema "legítimo".
+"use client";
+
+import React, { useState, useEffect } from 'react';
+import { Eye, EyeOff, Globe, RefreshCw, ShieldCheck } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+
+export default function AuthPage() {
+  const router = useRouter();
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  
+  // Datos de Formulario
+  const [countryCode, setCountryCode] = useState("+57");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
+  
+  // Seguridad: Captcha
+  const [captchaCode, setCaptchaCode] = useState("");
+  const [userCaptcha, setUserCaptcha] = useState("");
+
+  useEffect(() => { generateCaptcha(); }, []);
+
+  const generateCaptcha = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let res = "";
+    for (let i = 0; i < 4; i++) res += chars.charAt(Math.floor(Math.random() * chars.length));
+    setCaptchaCode(res);
+  };
+
+  const handleAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    // 1. Validar Captcha (Obligatorio para evitar bots)
+    if (userCaptcha.toUpperCase() !== captchaCode) {
+      alert("❌ Código de seguridad incorrecto.");
+      generateCaptcha();
+      return;
+    }
+
+    // 2. Lógica de Autenticación
+    [span_26](start_span)[span_27](start_span)// Nota: En producción, aquí se hace un POST a /api/auth/register o /api/auth/login[span_26](end_span)[span_27](end_span)
+    try {
+      if (isRegistering) {
+        [span_28](start_span)if (!inviteCode) return alert("❌ El código de invitación es obligatorio.");[span_28](end_span)
+        // Simulación de registro exitoso
+        alert("✅ Registro exitoso. Ahora puede iniciar sesión.");
+        setIsRegistering(false);
+      } else {
+        // Simulación de login exitoso
+        router.push('/dashboard');
+      }
+    } catch (error) {
+      alert("❌ Error en la conexión con el servidor.");
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#0b1120] text-white flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-[#151b2d] border border-[#232b42] rounded-2xl p-6 shadow-2xl">
+        
+        {/* Logo y Encabezado */}
+        <div className="text-center mb-6">
+          <div className="w-12 h-12 bg-[#FFD700] rounded-full mx-auto mb-2 flex items-center justify-center text-black font-bold text-xl shadow-[0_0_15px_#FFD700]">M</div>
+          <h2 className="text-2xl font-bold tracking-widest uppercase">MONETA <span className="text-[#FFD700]">ICT</span></h2>
+          [span_29](start_span)<p className="text-[10px] text-gray-500 mt-1 uppercase tracking-widest">Plataforma de Inversión Colectiva</p>[span_29](end_span)
+        </div>
+
+        <form onSubmit={handleAuth} className="space-y-4">
+          {/* Selector de Pestañas */}
+          <div className="flex bg-[#0b1120] rounded-lg p-1 border border-[#232b42] mb-6">
+            <button type="button" onClick={() => setIsRegistering(false)} className={`flex-1 py-2 text-xs font-bold rounded ${!isRegistering ? 'bg-[#FFD700] text-black' : 'text-gray-400'}`}>INICIAR SESIÓN</button>
+            <button type="button" onClick={() => setIsRegistering(true)} className={`flex-1 py-2 text-xs font-bold rounded ${isRegistering ? 'bg-[#FFD700] text-black' : 'text-gray-400'}`}>REGISTRARSE</button>
+          </div>
+
+          {/* Teléfono */}
+          <div className="flex gap-2">
+            <select value={countryCode} onChange={(e) => setCountryCode(e.target.value)} className="bg-[#0b1120] border border-[#232b42] rounded-lg px-2 text-sm font-bold">
+              <option value="+57">🇨🇴 +57</option>
+              <option value="+51">🇵🇪 +51</option>
+              <option value="+1">🇩🇴 +1</option>
+            </select>
+            <input type="tel" placeholder="Número de teléfono" value={phone} onChange={(e) => setPhone(e.target.value)} className="flex-1 bg-[#0b1120] border border-[#232b42] rounded-lg p-3 outline-none text-sm" required />
+          </div>
+
+          {/* Contraseña */}
+          <div className="relative">
+            <input type={showPassword ? "text" : "password"} placeholder="Contraseña" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-[#0b1120] border border-[#232b42] rounded-lg p-3 outline-none text-sm" required />
+            <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-3.5 text-gray-500">{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button>
+          </div>
+
+          [span_30](start_span){/* Código de Invitación (Solo Registro)[span_30](end_span) */}
+          {isRegistering && (
+            <input type="text" placeholder="Código de Invitación obligatorio" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} className="w-full bg-[#0b1120] border border-[#232b42] rounded-lg p-3 outline-none text-sm border-dashed" required />
+          )}
+
+          {/* Captcha de Seguridad */}
+          <div className="flex gap-2">
+            <div className="bg-white/5 w-28 flex items-center justify-center rounded-lg font-bold text-[#FFD700] text-xl tracking-widest relative">
+              {captchaCode}
+              <button type="button" onClick={generateCaptcha} className="absolute right-1 bottom-1 text-gray-600"><RefreshCw size={10}/></button>
+            </div>
+            <input type="text" placeholder="Captcha" value={userCaptcha} onChange={(e) => setUserCaptcha(e.target.value)} className="flex-1 bg-[#0b1120] border border-[#232b42] rounded-lg p-3 text-center uppercase font-bold text-sm" required />
+          </div>
+
+          <button type="submit" className="w-full bg-[#FFD700] text-black font-bold py-4 rounded-xl mt-4 shadow-lg active:scale-95 transition-transform uppercase text-sm tracking-widest">
+            {isRegistering ? "CREAR CUENTA" : "INGRESAR AHORA"}
+          </button>
+        </form>
+
+        <p className="text-[10px] text-gray-600 text-center mt-6">© 2026 MONETAINVEST. Todos los derechos reservados.</p>
+      </div>
+    </div>
+  );
+}
+
+📋 Próximo Paso Recomendado
+Para que esta página sea 100% funcional y "legítima", el siguiente paso es conectar este formulario con una API real.
+Me gustaría que me ayudaras Deseas que te ayude a crear la ruta de API (src/app/api/auth/register/route.ts) para que el registro se guarde de forma permanente en una base de datos.

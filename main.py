@@ -2,7 +2,7 @@ import os
 import random
 import datetime
 import math
-from flask import Flask, render_template_string, request, redirect, url_for, session, flash
+from flask import Flask, render_template_string, request, redirect, url_for, session, flash, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -24,9 +24,11 @@ db = SQLAlchemy(app)
 class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
+    country_code = db.Column(db.String(5), default="+57")
     password = db.Column(db.String(120), nullable=False)
     phone = db.Column(db.String(20))
     region = db.Column(db.String(5), default="CO")
+    invite_code = db.Column(db.String(50))
     balance = db.Column(db.Float, default=0.0)
     invested = db.Column(db.Float, default=0.0)
     total_earned = db.Column(db.Float, default=0.0)
@@ -71,7 +73,17 @@ COMMON_HEAD = """
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
-    :root { --bg-dark: #080f1e; --card-bg: #111a2e; --green: #00c853; --blue: #2962ff; --text: #fff; --input: #1a253a; --danger: #ff5252; }
+    :root { 
+        --bg-dark: #0b1120; 
+        --card-bg: #151b2d; 
+        --gold: #FFD700; 
+        --green: #00c853; 
+        --blue: #2962ff; 
+        --text: #fff; 
+        --input: #0b1120; 
+        --border: #232b42;
+        --danger: #ff5252; 
+    }
     * { box-sizing: border-box; }
     body { font-family: 'Poppins', sans-serif; background: var(--bg-dark); color: var(--text); margin: 0; padding-bottom: 80px; }
     a { text-decoration: none; color: inherit; }
@@ -81,19 +93,20 @@ COMMON_HEAD = """
     
     .btn { display: block; width: 100%; padding: 14px; border-radius: 12px; border: none; font-weight: 600; cursor: pointer; text-align: center; font-size: 1rem; margin-top: 10px; }
     .btn-green { background: var(--green); color: white; }
+    .btn-gold { background: var(--gold); color: #0b1120; }
     .btn-blue { background: var(--blue); color: white; }
     .btn-danger { background: var(--danger); color: white; }
     
-    .card { background: var(--card-bg); padding: 20px; border-radius: 16px; margin-bottom: 15px; border: 1px solid rgba(255,255,255,0.05); }
+    .card { background: var(--card-bg); padding: 20px; border-radius: 16px; margin-bottom: 15px; border: 1px solid var(--border); }
     .balance-card { background: linear-gradient(135deg, #2962ff 0%, #1565c0 100%); border-radius: 20px; padding: 25px; box-shadow: 0 8px 20px rgba(41, 98, 255, 0.3); text-align: center; }
 
-    .header { padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; background: var(--bg-dark); position: sticky; top: 0; z-index: 50; border-bottom: 1px solid #1a253a; }
+    .header { padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; background: var(--bg-dark); position: sticky; top: 0; z-index: 50; border-bottom: 1px solid var(--border); }
     .bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; background: #0b1221; display: flex; justify-content: space-around; padding: 12px 0; border-top: 1px solid #2d3748; z-index: 100; }
     .nav-item { display: flex; flex-direction: column; align-items: center; color: #a0aec0; font-size: 0.75rem; }
     .nav-item.active { color: var(--green); transform: translateY(-2px); }
     
-    .input { width: 100%; padding: 16px; background: var(--input); border: 1px solid #2d3748; border-radius: 10px; color: white; margin-bottom: 15px; font-size: 1rem; }
-    .input:focus { outline: none; border-color: var(--green); }
+    .input { width: 100%; padding: 16px; background: var(--input); border: 1px solid var(--border); border-radius: 10px; color: white; margin-bottom: 15px; font-size: 1rem; }
+    .input:focus { outline: none; border-color: var(--gold); }
     
     .badge { padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 0.7rem; }
     .badge-pending { background: #ffab00; color: black; }
@@ -124,50 +137,161 @@ FLASH_JS = """
 # ==============================================================================
 
 LOGIN_HTML = """
-<!DOCTYPE html><html><head>""" + COMMON_HEAD + """</head>
+<!DOCTYPE html><html><head>""" + COMMON_HEAD + """
+<style>
+    .auth-container { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 20px; padding-bottom: 40px; }
+    .brand-header { text-align: center; margin-bottom: 30px; }
+    .brand-header h1 { color: var(--gold); margin: 0; font-size: 2.2rem; font-weight: 700; letter-spacing: 2px; }
+    .brand-header .subtitle { color: #888; font-size: 0.9rem; margin-top: 5px; }
+    .tab-container { display: flex; margin-bottom: 20px; background: var(--card-bg); border-radius: 12px; padding: 5px; border: 1px solid var(--border); }
+    .tab-btn { flex: 1; padding: 12px; border: none; background: transparent; color: #888; font-weight: 600; cursor: pointer; border-radius: 8px; transition: all 0.3s; font-size: 0.9rem; }
+    .tab-btn.active { background: var(--gold); color: #0b1120; }
+    .phone-input-group { display: flex; gap: 10px; margin-bottom: 15px; }
+    .country-select { width: 120px; padding: 16px 10px; background: var(--input); border: 1px solid var(--border); border-radius: 10px; color: white; font-size: 0.9rem; }
+    .country-select:focus { outline: none; border-color: var(--gold); }
+    .phone-input { flex: 1; padding: 16px; background: var(--input); border: 1px solid var(--border); border-radius: 10px; color: white; font-size: 1rem; }
+    .phone-input:focus { outline: none; border-color: var(--gold); }
+    .password-wrapper { position: relative; margin-bottom: 15px; }
+    .password-wrapper input { width: 100%; padding: 16px; padding-right: 50px; background: var(--input); border: 1px solid var(--border); border-radius: 10px; color: white; font-size: 1rem; }
+    .password-wrapper input:focus { outline: none; border-color: var(--gold); }
+    .toggle-password { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #888; cursor: pointer; font-size: 0.9rem; }
+    .captcha-box { display: flex; gap: 10px; align-items: center; margin-bottom: 15px; }
+    .captcha-display { background: linear-gradient(135deg, #1a253a 0%, #2d3748 100%); padding: 12px 20px; border-radius: 10px; font-family: 'Courier New', monospace; font-size: 1.4rem; font-weight: bold; letter-spacing: 4px; color: var(--gold); user-select: none; border: 1px solid var(--border); }
+    .captcha-input { flex: 1; padding: 16px; background: var(--input); border: 1px solid var(--border); border-radius: 10px; color: white; font-size: 1rem; text-transform: uppercase; }
+    .captcha-input:focus { outline: none; border-color: var(--gold); }
+    .refresh-captcha { background: var(--card-bg); border: 1px solid var(--border); color: var(--gold); padding: 12px 15px; border-radius: 10px; cursor: pointer; font-size: 1.2rem; }
+    .register-fields { display: none; }
+    .register-fields.show { display: block; }
+    .divider { display: flex; align-items: center; margin: 20px 0; }
+    .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid var(--border); }
+    .divider span { padding: 0 15px; color: #666; font-size: 0.85rem; }
+</style>
+</head>
 <body>
-    <div class="container slide-in" style="padding-top: 50px;">
-        <div style="text-align: center; margin-bottom: 20px;">
-            <h1 style="color: var(--green); margin:0;">MONETA</h1>
-            <p style="color: #888;">Plataforma de Inversion</p>
+    <div class="auth-container slide-in">
+        <div class="brand-header">
+            <h1 data-testid="text-brand">MONETA ICT</h1>
+            <div class="subtitle">Plataforma de Inversion Premium</div>
         </div>
-        <div class="card">
-            <h2 style="text-align: center;">Iniciar Sesion</h2>
-            <form method="POST" data-testid="form-login">
-                <input type="text" name="username" class="input" placeholder="Usuario" required data-testid="input-username">
-                <input type="password" name="password" class="input" placeholder="Contrasena" required data-testid="input-password">
-                <button type="submit" class="btn btn-green" data-testid="button-login">Entrar</button>
-            </form>
-        </div>
-        <div style="text-align: center; margin-top: 15px;">
-            <a href="/register" style="color: var(--green);" data-testid="link-register">Crear Cuenta Nueva</a>
+        
+        <div style="max-width: 400px; margin: 0 auto; width: 100%;">
+            <div class="tab-container">
+                <button type="button" class="tab-btn active" id="login-tab" onclick="switchTab('login')" data-testid="tab-login">INICIAR SESION</button>
+                <button type="button" class="tab-btn" id="register-tab" onclick="switchTab('register')" data-testid="tab-register">REGISTRARSE</button>
+            </div>
+            
+            <div class="card">
+                <form method="POST" id="auth-form" data-testid="form-auth">
+                    <input type="hidden" name="form_type" id="form-type" value="login">
+                    
+                    <label>Telefono</label>
+                    <div class="phone-input-group">
+                        <select name="country_code" class="country-select" data-testid="select-country-code">
+                            <option value="+57">+57 CO</option>
+                            <option value="+51">+51 PE</option>
+                            <option value="+1">+1 DO</option>
+                            <option value="+52">+52 MX</option>
+                        </select>
+                        <input type="tel" name="phone" class="phone-input" placeholder="Numero de telefono" required data-testid="input-phone">
+                    </div>
+                    
+                    <label>Contrasena</label>
+                    <div class="password-wrapper">
+                        <input type="password" name="password" id="password" placeholder="Ingresa tu contrasena" required data-testid="input-password">
+                        <button type="button" class="toggle-password" onclick="togglePassword('password')" data-testid="button-toggle-password">Mostrar</button>
+                    </div>
+                    
+                    <div class="register-fields" id="register-fields">
+                        <label>Confirmar Contrasena</label>
+                        <div class="password-wrapper">
+                            <input type="password" name="confirm_password" id="confirm-password" placeholder="Confirma tu contrasena" data-testid="input-confirm-password">
+                            <button type="button" class="toggle-password" onclick="togglePassword('confirm-password')" data-testid="button-toggle-confirm">Mostrar</button>
+                        </div>
+                        
+                        <label>Codigo de Invitacion <span style="color: var(--danger);">*</span></label>
+                        <input type="text" name="invite_code" class="input" placeholder="Ingresa tu codigo de invitacion" data-testid="input-invite-code" style="margin-bottom: 15px;">
+                    </div>
+                    
+                    <label>Verificacion CAPTCHA</label>
+                    <div class="captcha-box">
+                        <div class="captcha-display" id="captcha-display" data-testid="text-captcha">{{ captcha }}</div>
+                        <input type="text" name="captcha" class="captcha-input" placeholder="Escribe el codigo" required maxlength="4" data-testid="input-captcha">
+                        <button type="button" class="refresh-captcha" onclick="refreshCaptcha()" data-testid="button-refresh-captcha">&#8635;</button>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-gold" id="submit-btn" data-testid="button-submit">INICIAR SESION</button>
+                </form>
+                
+                <div class="divider"><span>Admin</span></div>
+                <div style="text-align: center;">
+                    <a href="/admin-login" style="color: #666; font-size: 0.8rem;" data-testid="link-admin">Acceso Administrador</a>
+                </div>
+            </div>
         </div>
     </div>
-    """ + FLASH_JS + """
-</body></html>
-"""
-
-REGISTER_HTML = """
-<!DOCTYPE html><html><head>""" + COMMON_HEAD + """</head>
-<body>
-    <div class="container slide-in" style="padding-top: 30px;">
-        <div style="text-align: center; margin-bottom: 20px;"><h2 style="color: var(--green);">Registro</h2></div>
-        <div class="card">
-            <form method="POST" data-testid="form-register">
-                <input type="text" name="username" class="input" placeholder="Nombre de Usuario" required data-testid="input-username">
-                <input type="text" name="phone" class="input" placeholder="Telefono" required data-testid="input-phone">
-                <select name="region" class="input" data-testid="select-region">
-                    <option value="CO">Colombia (COP)</option>
-                    <option value="PE">Peru (PEN)</option>
-                    <option value="DO">Rep. Dominicana (DOP)</option>
-                    <option value="MX">Mexico (MXN)</option>
-                </select>
-                <input type="password" name="password" class="input" placeholder="Contrasena" required data-testid="input-password">
-                <button type="submit" class="btn btn-green" data-testid="button-register">Registrarse</button>
-            </form>
-        </div>
-        <div style="text-align: center; margin-top: 15px;"><a href="/" style="color: var(--green);" data-testid="link-login">Ya tienes cuenta? Entrar</a></div>
-    </div>
+    
+    <script>
+        function switchTab(mode) {
+            const loginTab = document.getElementById('login-tab');
+            const registerTab = document.getElementById('register-tab');
+            const registerFields = document.getElementById('register-fields');
+            const formType = document.getElementById('form-type');
+            const submitBtn = document.getElementById('submit-btn');
+            const confirmPassword = document.getElementById('confirm-password');
+            const inviteCode = document.querySelector('input[name="invite_code"]');
+            
+            if (mode === 'login') {
+                loginTab.classList.add('active');
+                registerTab.classList.remove('active');
+                registerFields.classList.remove('show');
+                formType.value = 'login';
+                submitBtn.textContent = 'INICIAR SESION';
+                confirmPassword.removeAttribute('required');
+                inviteCode.removeAttribute('required');
+            } else {
+                loginTab.classList.remove('active');
+                registerTab.classList.add('active');
+                registerFields.classList.add('show');
+                formType.value = 'register';
+                submitBtn.textContent = 'REGISTRARSE';
+                confirmPassword.setAttribute('required', 'required');
+                inviteCode.setAttribute('required', 'required');
+            }
+        }
+        
+        function togglePassword(inputId) {
+            const input = document.getElementById(inputId);
+            const btn = input.nextElementSibling;
+            if (input.type === 'password') {
+                input.type = 'text';
+                btn.textContent = 'Ocultar';
+            } else {
+                input.type = 'password';
+                btn.textContent = 'Mostrar';
+            }
+        }
+        
+        function refreshCaptcha() {
+            fetch('/api/captcha')
+                .then(r => r.json())
+                .then(data => {
+                    document.getElementById('captcha-display').textContent = data.captcha;
+                });
+        }
+        
+        document.getElementById('auth-form').addEventListener('submit', function(e) {
+            const formType = document.getElementById('form-type').value;
+            if (formType === 'register') {
+                const password = document.getElementById('password').value;
+                const confirmPassword = document.getElementById('confirm-password').value;
+                if (password !== confirmPassword) {
+                    e.preventDefault();
+                    Swal.fire({icon: 'error', title: 'Las contrasenas no coinciden', background: '#151b2d', color: '#fff', confirmButtonColor: '#FFD700'});
+                    return false;
+                }
+            }
+        });
+    </script>
     """ + FLASH_JS + """
 </body></html>
 """
@@ -659,16 +783,165 @@ ADMIN_HTML = """
 </body></html>
 """
 
+ADMIN_LOGIN_HTML = """
+<!DOCTYPE html><html><head>""" + COMMON_HEAD + """
+<style>
+    .admin-container { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 20px; }
+    .admin-header { text-align: center; margin-bottom: 30px; }
+    .admin-header h1 { color: #ff5252; margin: 0; font-size: 1.8rem; font-weight: 700; }
+    .admin-header .subtitle { color: #888; font-size: 0.85rem; margin-top: 5px; }
+</style>
+</head>
+<body>
+    <div class="admin-container slide-in">
+        <div class="admin-header">
+            <h1 data-testid="text-admin-title">MONETA ADMIN</h1>
+            <div class="subtitle">Acceso de Administrador</div>
+        </div>
+        
+        <div style="max-width: 400px; margin: 0 auto; width: 100%;">
+            <div class="card">
+                <form method="POST" data-testid="form-admin-login">
+                    <label>Usuario</label>
+                    <input type="text" name="username" class="input" placeholder="Nombre de usuario" required data-testid="input-username">
+                    
+                    <label>Contrasena</label>
+                    <input type="password" name="password" class="input" placeholder="Contrasena" required data-testid="input-password">
+                    
+                    <button type="submit" class="btn btn-danger" data-testid="button-admin-login">ACCEDER</button>
+                </form>
+                
+                <div style="text-align: center; margin-top: 15px;">
+                    <a href="/" style="color: var(--gold); font-size: 0.85rem;" data-testid="link-back">Volver al inicio</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    """ + FLASH_JS + """
+</body></html>
+"""
+
 # ==============================================================================
 # [5] ROUTES & LOGIC
 # ==============================================================================
 
+# Valid invite codes for registration
+VALID_INVITE_CODES = ['MONETA2026', 'MONETAVIP', 'PREMIUM2026']
+
+def generate_captcha():
+    """Generate a random 4-character captcha code"""
+    chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    return ''.join(random.choice(chars) for _ in range(4))
+
+def generate_captcha_code():
+    """Helper function that returns 4-char alphanumeric captcha string"""
+    chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    return ''.join(random.choice(chars) for _ in range(4))
+
+def get_region_from_country_code(country_code):
+    """Map country code to region"""
+    mapping = {'+57': 'CO', '+51': 'PE', '+1': 'DO', '+52': 'MX'}
+    return mapping.get(country_code, 'CO')
+
+@app.route('/api/captcha')
+def api_captcha():
+    """Generate and return a new captcha"""
+    captcha = generate_captcha_code()
+    session['captcha'] = captcha
+    return jsonify({'captcha': captcha})
+
 @app.route('/', methods=['GET', 'POST'])
 @app.route('/login', methods=['GET', 'POST'])
 def login():
+    # Always generate captcha on GET request to ensure it's present
+    if request.method == 'GET' or 'captcha' not in session:
+        session['captcha'] = generate_captcha_code()
+    
     if request.method == 'POST':
-        username = request.form.get('username')
-        password = request.form.get('password')
+        form_type = request.form.get('form_type', 'login')
+        phone = request.form.get('phone', '').strip()
+        country_code = request.form.get('country_code', '+57')
+        password = request.form.get('password', '')
+        captcha_input = request.form.get('captcha', '').upper().strip()
+        
+        if captcha_input != session.get('captcha', ''):
+            flash('Codigo CAPTCHA incorrecto', 'error')
+            session['captcha'] = generate_captcha_code()
+            return render_template_string(LOGIN_HTML, captcha=session['captcha'])
+        
+        if form_type == 'register':
+            invite_code = request.form.get('invite_code', '').strip()
+            confirm_password = request.form.get('confirm_password', '')
+            
+            if not invite_code:
+                flash('El codigo de invitacion es requerido', 'error')
+                session['captcha'] = generate_captcha_code()
+                return render_template_string(LOGIN_HTML, captcha=session['captcha'])
+            
+            # Validate invite code against valid codes list
+            if invite_code.upper() not in VALID_INVITE_CODES:
+                flash('Codigo de invitacion invalido', 'error')
+                session['captcha'] = generate_captcha_code()
+                return render_template_string(LOGIN_HTML, captcha=session['captcha'])
+            
+            if password != confirm_password:
+                flash('Las contrasenas no coinciden', 'error')
+                session['captcha'] = generate_captcha_code()
+                return render_template_string(LOGIN_HTML, captcha=session['captcha'])
+            
+            existing_user = User.query.filter_by(phone=phone, country_code=country_code).first()
+            if existing_user:
+                flash('Este telefono ya esta registrado', 'error')
+                session['captcha'] = generate_captcha_code()
+                return render_template_string(LOGIN_HTML, captcha=session['captcha'])
+            
+            region = get_region_from_country_code(country_code)
+            username = f"{country_code}{phone}"
+            
+            new_user = User(
+                username=username,
+                country_code=country_code,
+                password=generate_password_hash(password),
+                phone=phone,
+                region=region,
+                invite_code=invite_code,
+                is_admin=False
+            )
+            db.session.add(new_user)
+            db.session.commit()
+            
+            session['user_id'] = new_user.id
+            session['is_admin'] = False
+            flash('Cuenta creada exitosamente!', 'success')
+            return redirect(url_for('dashboard'))
+        
+        else:
+            # Look up users by phone+country_code first
+            user = User.query.filter_by(country_code=country_code, phone=phone).first()
+            
+            # Fallback to username lookup for admin compatibility
+            if not user:
+                username = f"{country_code}{phone}"
+                user = User.query.filter_by(username=username).first()
+            
+            if user and check_password_hash(user.password, password):
+                session['user_id'] = user.id
+                session['is_admin'] = user.is_admin
+                if user.is_admin:
+                    return redirect(url_for('admin_panel'))
+                return redirect(url_for('dashboard'))
+            
+            flash('Credenciales incorrectas', 'error')
+            session['captcha'] = generate_captcha_code()
+    
+    return render_template_string(LOGIN_HTML, captcha=session['captcha'])
+
+@app.route('/admin-login', methods=['GET', 'POST'])
+def admin_login():
+    """Separate admin login route for username-based authentication"""
+    if request.method == 'POST':
+        username = request.form.get('username', '').strip()
+        password = request.form.get('password', '')
         
         user = User.query.filter_by(username=username).first()
         
@@ -680,30 +953,13 @@ def login():
             return redirect(url_for('dashboard'))
         
         flash('Credenciales incorrectas', 'error')
-    return render_template_string(LOGIN_HTML)
+    
+    return render_template_string(ADMIN_LOGIN_HTML)
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
-    if request.method == 'POST':
-        username = request.form.get('username')
-        
-        if User.query.filter_by(username=username).first():
-            flash('Este usuario ya existe', 'error')
-            return redirect(url_for('register'))
-            
-        new_user = User(
-            username=username,
-            password=generate_password_hash(request.form.get('password')),
-            phone=request.form.get('phone'),
-            region=request.form.get('region'),
-            is_admin=False
-        )
-        db.session.add(new_user)
-        db.session.commit()
-        
-        flash('Cuenta creada exitosamente.', 'success')
-        return redirect(url_for('login'))
-    return render_template_string(REGISTER_HTML)
+    """Redirect to main login page - registration is now on same page"""
+    return redirect(url_for('login'))
 
 @app.route('/dashboard')
 def dashboard():
