@@ -30,7 +30,10 @@ class User(db.Model):
     balance = db.Column(db.Float, default=0.0)
     invested = db.Column(db.Float, default=0.0)
     total_earned = db.Column(db.Float, default=0.0)
+    bonus_locked = db.Column(db.Float, default=100.0)
+    referral_code = db.Column(db.String(20), unique=True)
     is_admin = db.Column(db.Boolean, default=False)
+    transactions = db.relationship('Transaction', backref='user', lazy=True)
 
 class Transaction(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -294,6 +297,11 @@ REGISTER_HTML = """
                 <div class="form-group">
                     <label class="label">Contrasena Segura</label>
                     <input type="password" name="password" class="input" placeholder="Minimo 6 caracteres" required data-testid="input-password">
+                </div>
+
+                <div class="form-group">
+                    <label class="label">Codigo de Referido (Opcional)</label>
+                    <input type="text" name="referral" class="input" placeholder="Codigo de quien te invito" data-testid="input-referral">
                 </div>
                 
                 <button type="submit" class="btn btn-green" style="margin-top: 15px;" data-testid="button-register">Registrarse</button>
@@ -561,9 +569,9 @@ REFERRALS_HTML = """
         </div>
 
         <div class="card text-center">
-            <div class="label">Tu Usuario</div>
-            <div class="text-green" style="font-size: 1.5rem; font-weight: bold;" data-testid="text-username">{{ user.username }}</div>
-            <p class="text-muted">Comparte tu usuario con tus amigos</p>
+            <div class="label">Tu Codigo de Referido</div>
+            <div class="text-green" style="font-size: 1.5rem; font-weight: bold;" data-testid="text-referral-code">{{ user.referral_code }}</div>
+            <p class="text-muted">Comparte este codigo con tus amigos</p>
         </div>
         
         <div class="card">
@@ -770,6 +778,7 @@ def register():
         method = request.form.get('auth_method')
         password = request.form.get('password')
         region = request.form.get('region')
+        referral = request.form.get('referral')
         
         if User.query.filter_by(username=username).first():
             flash('Este usuario ya existe.', 'error')
@@ -779,6 +788,7 @@ def register():
             username=username,
             password=generate_password_hash(password),
             region=region,
+            referral_code=f"REF{random.randint(10000,99999)}",
             balance=0.0
         )
 
@@ -1010,7 +1020,8 @@ def init_db():
                 username='admin',
                 password=generate_password_hash('admin123'),
                 is_admin=True,
-                region='CO'
+                region='CO',
+                referral_code='ADMIN001'
             )
             db.session.add(admin)
             db.session.commit()
