@@ -232,53 +232,100 @@ LOGIN_HTML = """
 REGISTER_HTML = """
 <!DOCTYPE html>
 <html>
-<head><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>MONETA - Registro</title>""" + CSS + """</head>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MONETA - Registro</title>
+    """ + CSS + """
+    <style>
+        .toggle-container { display: flex; background: #111a2e; border-radius: 12px; padding: 5px; margin-bottom: 20px; border: 1px solid #2d3748; }
+        .toggle-btn { flex: 1; padding: 10px; text-align: center; border-radius: 8px; cursor: pointer; color: #888; font-size: 0.9rem; transition: 0.3s; }
+        .toggle-btn.active { background: var(--primary-green); color: white; font-weight: bold; }
+        .hidden { display: none; }
+        .phone-row { display: flex; gap: 10px; }
+        .phone-prefix { width: 70px; text-align: center; background: #1a2744; }
+    </style>
+</head>
 <body>
     <div class="container" style="padding-top: 30px;">
         <div class="text-center mb-2">
-            <h2>Crear Cuenta</h2>
-            <p class="text-muted">Completa tus datos</p>
+            <h2 class="text-green">Crear Cuenta</h2>
+            <p class="text-muted">Selecciona tu metodo de registro</p>
         </div>
 
         """ + FLASH_MESSAGES + """
 
-        <form method="POST" data-testid="form-register">
-            <div class="form-group">
-                <label class="label">Nombre de Usuario</label>
-                <input type="text" name="username" class="input" placeholder="Elige un nombre de usuario" required data-testid="input-username">
-            </div>
-            <div class="form-group">
-                <label class="label">Correo Electronico</label>
-                <input type="email" name="email" class="input" placeholder="tu@email.com" data-testid="input-email">
-            </div>
-            <div class="form-group">
-                <label class="label">Numero de Telefono</label>
-                <input type="text" name="phone" class="input" placeholder="809-000-0000" data-testid="input-phone">
-            </div>
-            <div class="form-group">
-                <label class="label">Region</label>
-                <select name="region" class="input" data-testid="select-region">
-                    <option value="CO">Colombia (COP)</option>
-                    <option value="PE">Peru (PEN)</option>
-                    <option value="DO">Republica Dominicana (DOP)</option>
-                    <option value="MX">Mexico (MXN)</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label class="label">Contrasena</label>
-                <input type="password" name="password" class="input" placeholder="Minimo 6 caracteres" required data-testid="input-password">
-            </div>
-            <div class="form-group">
-                <label class="label">Confirmar Contrasena</label>
-                <input type="password" name="confirm_password" class="input" placeholder="Repite tu contrasena" required data-testid="input-confirm-password">
-            </div>
-            <button type="submit" class="btn btn-green" data-testid="button-register">Crear Cuenta</button>
-        </form>
+        <div class="toggle-container">
+            <div id="btn-phone" class="toggle-btn active" onclick="setMethod('phone')" data-testid="toggle-phone">Telefono</div>
+            <div id="btn-email" class="toggle-btn" onclick="setMethod('email')" data-testid="toggle-email">Email</div>
+        </div>
+
+        <div class="card">
+            <form method="POST" data-testid="form-register">
+                <input type="hidden" name="auth_method" id="auth_method" value="phone">
+                
+                <div class="form-group">
+                    <label class="label">Nombre de Usuario (Nick)</label>
+                    <input type="text" name="username" class="input" placeholder="Crear un Usuario" required data-testid="input-username">
+                </div>
+
+                <div class="form-group">
+                    <label class="label">Pais (Define tu moneda)</label>
+                    <select name="region" id="region-selector" class="input" onchange="updatePrefix()" data-testid="select-region">
+                        <option value="CO" data-prefix="+57">Colombia (COP)</option>
+                        <option value="PE" data-prefix="+51">Peru (PEN)</option>
+                        <option value="MX" data-prefix="+52">Mexico (MXN)</option>
+                        <option value="DO" data-prefix="+1">Rep. Dominicana (DOP)</option>
+                    </select>
+                </div>
+
+                <div id="field-phone" class="form-group">
+                    <label class="label">Numero Movil</label>
+                    <div class="phone-row">
+                        <input type="text" id="phone-prefix" class="input phone-prefix" value="+57" readonly>
+                        <input type="text" name="phone" class="input" placeholder="300 123 4567" data-testid="input-phone" style="flex: 1;">
+                    </div>
+                </div>
+
+                <div id="field-email" class="form-group hidden">
+                    <label class="label">Correo Electronico</label>
+                    <input type="email" name="email" class="input" placeholder="ejemplo@gmail.com" data-testid="input-email">
+                </div>
+
+                <div class="form-group">
+                    <label class="label">Contrasena Segura</label>
+                    <input type="password" name="password" class="input" placeholder="Minimo 6 caracteres" required data-testid="input-password">
+                </div>
+                
+                <button type="submit" class="btn btn-green" style="margin-top: 15px;" data-testid="button-register">Registrarse</button>
+            </form>
+        </div>
         
         <div class="text-center mt-2">
-            <span class="text-muted">Ya tienes cuenta?</span> <a href="/" class="text-green" data-testid="link-login">Inicia sesion</a>
+            <a href="/" class="text-green" data-testid="link-login">Ya tienes cuenta? Entrar</a>
         </div>
     </div>
+
+    <script>
+        function setMethod(method) {
+            document.getElementById('auth_method').value = method;
+            document.getElementById('btn-phone').classList.toggle('active', method === 'phone');
+            document.getElementById('btn-email').classList.toggle('active', method === 'email');
+            
+            if (method === 'phone') {
+                document.getElementById('field-phone').classList.remove('hidden');
+                document.getElementById('field-email').classList.add('hidden');
+            } else {
+                document.getElementById('field-phone').classList.add('hidden');
+                document.getElementById('field-email').classList.remove('hidden');
+            }
+        }
+
+        function updatePrefix() {
+            var select = document.getElementById('region-selector');
+            var prefix = select.options[select.selectedIndex].getAttribute('data-prefix');
+            document.getElementById('phone-prefix').value = prefix;
+        }
+    </script>
 </body>
 </html>
 """
@@ -721,11 +768,6 @@ def register():
     if request.method == 'POST':
         username = request.form.get('username')
         password = request.form.get('password')
-        confirm = request.form.get('confirm_password')
-        
-        if password != confirm:
-            flash('Las contrasenas no coinciden', 'error')
-            return redirect(url_for('register'))
         
         if len(password) < 6:
             flash('La contrasena debe tener al menos 6 caracteres', 'error')
