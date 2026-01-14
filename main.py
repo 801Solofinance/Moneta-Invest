@@ -23,17 +23,13 @@ db = SQLAlchemy(app)
 class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
-    password = db.Column(db.String(256), nullable=False)
-    phone = db.Column(db.String(20))
+    email = db.Column(db.String(120), unique=True, nullable=True)
+    phone = db.Column(db.String(20), unique=True, nullable=True)
+    password = db.Column(db.String(120), nullable=False)
+    region = db.Column(db.String(5), default="CO")
     balance = db.Column(db.Float, default=0.0)
-    bonus_locked = db.Column(db.Float, default=100.0)
-    vip_level = db.Column(db.Integer, default=0)
-    referral_code = db.Column(db.String(20))
-    referred_by = db.Column(db.String(20))
-    daily_profit = db.Column(db.Float, default=0.0)
-    total_earned = db.Column(db.Float, default=0.0)
     invested = db.Column(db.Float, default=0.0)
-    active_days = db.Column(db.Integer, default=0)
+    total_earned = db.Column(db.Float, default=0.0)
     is_admin = db.Column(db.Boolean, default=False)
 
 class Transaction(db.Model):
@@ -252,8 +248,21 @@ REGISTER_HTML = """
                 <input type="text" name="username" class="input" placeholder="Elige un nombre de usuario" required data-testid="input-username">
             </div>
             <div class="form-group">
+                <label class="label">Correo Electronico</label>
+                <input type="email" name="email" class="input" placeholder="tu@email.com" data-testid="input-email">
+            </div>
+            <div class="form-group">
                 <label class="label">Numero de Telefono</label>
-                <input type="text" name="phone" class="input" placeholder="809-000-0000" required data-testid="input-phone">
+                <input type="text" name="phone" class="input" placeholder="809-000-0000" data-testid="input-phone">
+            </div>
+            <div class="form-group">
+                <label class="label">Region</label>
+                <select name="region" class="input" data-testid="select-region">
+                    <option value="CO">Colombia (COP)</option>
+                    <option value="PE">Peru (PEN)</option>
+                    <option value="DO">Republica Dominicana (DOP)</option>
+                    <option value="MX">Mexico (MXN)</option>
+                </select>
             </div>
             <div class="form-group">
                 <label class="label">Contrasena</label>
@@ -262,10 +271,6 @@ REGISTER_HTML = """
             <div class="form-group">
                 <label class="label">Confirmar Contrasena</label>
                 <input type="password" name="confirm_password" class="input" placeholder="Repite tu contrasena" required data-testid="input-confirm-password">
-            </div>
-            <div class="form-group">
-                <label class="label">Codigo de Referido (Opcional)</label>
-                <input type="text" name="referral" class="input" placeholder="Codigo de quien te invito" data-testid="input-referral">
             </div>
             <button type="submit" class="btn btn-green" data-testid="button-register">Crear Cuenta</button>
         </form>
@@ -331,10 +336,6 @@ DASHBOARD_HTML = """
 
         <div class="grid-2">
             <div class="card" style="padding: 15px;">
-                <div class="label">Ganancia Diaria</div>
-                <div style="font-weight: bold; font-size: 1.1rem;" data-testid="text-daily-profit">RD$ {{ "%.2f"|format(user.daily_profit) }}</div>
-            </div>
-            <div class="card" style="padding: 15px;">
                 <div class="label">Capital Invertido</div>
                 <div style="font-weight: bold; font-size: 1.1rem;" data-testid="text-invested">RD$ {{ "%.2f"|format(user.invested) }}</div>
             </div>
@@ -342,21 +343,12 @@ DASHBOARD_HTML = """
                 <div class="label">Total Ganado</div>
                 <div class="text-green" style="font-weight: bold; font-size: 1.1rem;" data-testid="text-total-earned">RD$ {{ "%.2f"|format(user.total_earned) }}</div>
             </div>
-            <div class="card" style="padding: 15px;">
-                <div class="label">Dias Activos</div>
-                <div style="font-weight: bold; font-size: 1.1rem;" data-testid="text-active-days">{{ user.active_days }} / 100</div>
-            </div>
         </div>
         
-        {% if user.bonus_locked > 0 %}
-        <div style="background: rgba(255, 171, 0, 0.1); border: 1px solid var(--gold); padding: 15px; border-radius: 12px; margin-top: 15px;">
-            <div class="text-gold flex">
-                <span>Bono de RD$ {{ "%.2f"|format(user.bonus_locked) }} bloqueado</span>
-            </div>
-            <p class="text-muted" style="margin: 5px 0 10px 0;">Invierte para desbloquearlo.</p>
-            <a href="/plans" class="btn" style="background: var(--gold); color: black; padding: 8px 15px; width: auto; font-size: 0.8rem; display: inline-block;">Ver Planes VIP</a>
+        <div class="card" style="padding: 15px; margin-top: 10px;">
+            <div class="label">Region</div>
+            <div style="font-weight: bold; font-size: 1.1rem;" data-testid="text-region">{{ user.region }}</div>
         </div>
-        {% endif %}
     </div>
 
     <div class="bottom-nav">
@@ -470,16 +462,6 @@ WITHDRAW_HTML = """
             <p class="text-muted">Solicita un retiro a tu cuenta</p>
         </div>
 
-        {% if user.bonus_locked > 0 %}
-        <div style="background: rgba(255, 171, 0, 0.1); border: 1px solid var(--gold); padding: 15px; border-radius: 12px; margin-bottom: 15px;">
-            <div class="text-gold flex">
-                <span>Bono de RD$ {{ "%.2f"|format(user.bonus_locked) }} bloqueado</span>
-            </div>
-            <p class="text-muted" style="margin: 5px 0 10px 0;">Invierte para desbloquearlo.</p>
-            <a href="/plans" class="btn" style="background: var(--gold); color: black; padding: 8px 15px; width: auto; font-size: 0.8rem; display: inline-block;">Ver Planes VIP</a>
-        </div>
-        {% endif %}
-
         <div class="card flex">
             <div>
                 <div class="label">Balance Disponible</div>
@@ -532,9 +514,9 @@ REFERRALS_HTML = """
         </div>
 
         <div class="card text-center">
-            <div class="label">Tu Codigo de Referido</div>
-            <div class="text-green" style="font-size: 1.5rem; font-weight: bold;" data-testid="text-referral-code">{{ user.referral_code }}</div>
-            <p class="text-muted">Comparte este codigo con tus amigos</p>
+            <div class="label">Tu Usuario</div>
+            <div class="text-green" style="font-size: 1.5rem; font-weight: bold;" data-testid="text-username">{{ user.username }}</div>
+            <p class="text-muted">Comparte tu usuario con tus amigos</p>
         </div>
         
         <div class="card">
@@ -757,8 +739,8 @@ def register():
             username=username,
             password=generate_password_hash(password),
             phone=request.form.get('phone'),
-            referral_code=f"REF{random.randint(10000,99999)}",
-            referred_by=request.form.get('referral', '')
+            email=request.form.get('email'),
+            region=request.form.get('region', 'CO')
         )
         db.session.add(new_user)
         db.session.commit()
@@ -867,7 +849,7 @@ def referrals():
     if 'user_id' not in session:
         return redirect(url_for('login'))
     user = User.query.get(session['user_id'])
-    referral_count = User.query.filter_by(referred_by=user.referral_code).count()
+    referral_count = 0
     return render_template_string(REFERRALS_HTML, user=user, referral_count=referral_count)
 
 @app.route('/plans', methods=['GET', 'POST'])
@@ -890,9 +872,6 @@ def plans():
         
         user.balance -= plan['capital']
         user.invested += plan['capital']
-        user.daily_profit += plan['daily']
-        if user.bonus_locked > 0:
-            user.bonus_locked = 0  # Unlock bonus on first investment
         db.session.commit()
         
         flash(f'Inversion en Plan {plan_id} exitosa!', 'success')
@@ -973,7 +952,7 @@ def init_db():
                 username='admin',
                 password=generate_password_hash('admin123'),
                 is_admin=True,
-                referral_code='ADMIN001'
+                region='CO'
             )
             db.session.add(admin)
             db.session.commit()
