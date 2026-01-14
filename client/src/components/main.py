@@ -1,4 +1,5 @@
 import os
+import math
 from flask import Flask, render_template_string, request, redirect, url_for, session, flash
 from flask_sqlalchemy import SQLAlchemy
 import datetime
@@ -389,7 +390,15 @@ def deposit():
     user = User.query.get(session['user_id'])
     
     if request.method == 'POST':
-        amount = float(request.form.get('amount'))
+        amount_str = request.form.get('amount', '')
+        try:
+            amount = float(amount_str)
+            if not math.isfinite(amount):
+                flash('Monto inválido.', 'error')
+                return redirect(url_for('deposit'))
+        except (ValueError, TypeError):
+            flash('Monto inválido.', 'error')
+            return redirect(url_for('deposit'))
         tx = Transaction(
             user_id=user.id,
             username=user.username,
