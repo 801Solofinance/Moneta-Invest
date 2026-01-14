@@ -1,0 +1,96 @@
+{
+  "colorScheme": "light",
+  "fonts": [
+    {
+      "family": "Poppins",
+      "count": 86
+    },
+    {
+      "family": "helvetica",
+      "count": 86
+    },
+    {
+      "family": "arial",
+      "count": 86
+    },
+    {
+      "family": "sans-serif",
+      "count": 86
+    }
+  ],
+  "colors": {
+    "primary": "#005EDB",
+    "accent": "#0046B7",
+    "background": "#FFFFFF",
+    "textPrimary": "#0046B7",
+    "link": "#0046B7"
+  },
+  "typography": {
+    "fontFamilies": {
+      "primary": "Poppins",
+      "heading": "Poppins"
+    },
+    "fontStacks": {
+      "body": [
+        "Poppins",
+        "helvetica",
+        "arial",
+        "sans-serif"
+      ],
+      "heading": [
+        "Poppins",
+        "helvetica",
+        "arial",
+        "sans-serif"
+      ],
+      "paragraph": [
+        "Poppins",
+        "helvetica",
+        "arial",
+        "sans-serif"
+      ]
+    },
+    "fontSizes": {
+      "h1": "32px",
+      "h2": "48px",
+      "body": "16px"
+    }
+  },
+  "spacing": {
+    "baseUnit": 4,
+    "borderRadius": "0px"
+  },
+  "components": {},
+  "images": {
+    "logo": "https://user.id/sso/static/assets/img/user-B8RIwfG7.svg",
+    "favicon": "https://user.id/sso/static/assets/img/favicon-CG9R-MXL.ico",
+    "ogImage": null
+  },
+  "__framework_hints": [
+    "bootstrap"
+  ],
+  "__llm_logo_reasoning": {
+    "selectedIndex": 0,
+    "reasoning": "Logo rejected: Red flags detected (UI icon, small square icon). Strong indicators: in header, header location, visible, highest logo on page, alt contains brand name \"USER.ID\", src contains brand name \"USER.ID\", reasonable size, small square icon (likely UI icon, heavy penalty). Score: 83 (clear winner by 52 points)",
+    "confidence": 0.9,
+    "rejected": true
+  },
+  "__llm_button_reasoning": {
+    "primary": {
+      "index": -1,
+      "text": "N/A",
+      "reasoning": "LLM failed"
+    },
+    "secondary": {
+      "index": -1,
+      "text": "N/A",
+      "reasoning": "LLM failed"
+    },
+    "confidence": 0
+  },
+  "confidence": {
+    "buttons": 0,
+    "colors": 0,
+    "overall": 0
+  }
+}
