@@ -18,19 +18,26 @@ Preferred communication style: Simple, everyday language.
 
 ### Frontend
 - **Templating**: Jinja2 render_template_string
-- **Styling**: Custom CSS with "Digital Twilight" theme (Midnight Blue #080f1e, Card #111a2e, Green #00c853, Blue #2962ff)
+- **Styling**: Premium "MONETA ICT" theme (Navy Blue #0b1120, Gold #FFD700, Card Dark #1a1a2e)
 - **Animations**: Animate.css for slide-in effects
 - **Notifications**: SweetAlert2 for popup alerts
 - **Font**: Poppins (Google Fonts)
 - **Client Storage**: localStorage for payment methods configuration
 
 ### Database Models
-- **User**: id, username, password, phone, region, balance, invested, total_earned, is_admin
+- **User**: id, username, password, phone, country_code, region, balance, invested, total_earned, is_admin, invite_code
 - **Transaction**: id, user_id, type, amount, method, proof, status, date
 
+### Authentication System
+- **Phone-based login**: Users authenticate with country_code + phone + password + CAPTCHA
+- **Country codes supported**: +57 (Colombia), +51 (Peru), +1 (Dominican Rep), +52 (Mexico)
+- **CAPTCHA**: 4-character alphanumeric code required for login/registration
+- **Invite codes**: Required for registration, validated against whitelist (MONETA2026, MONETAVIP, PREMIUM2026)
+- **Admin login**: Separate /admin-login route with username/password (admin/admin123)
+
 ### Key Routes
-- `/` or `/login`: User login page
-- `/register`: User registration
+- `/`: Main authentication page with login/register tabs
+- `/admin-login`: Separate admin login page
 - `/dashboard`: Main user dashboard with balance card
 - `/deposit`: Deposit page with bank transfer and USDT info
 - `/withdraw`: Withdrawal page with saved payment methods integration
