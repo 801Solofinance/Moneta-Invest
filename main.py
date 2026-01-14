@@ -767,28 +767,44 @@ def login():
 def register():
     if request.method == 'POST':
         username = request.form.get('username')
+        method = request.form.get('auth_method')
         password = request.form.get('password')
-        
-        if len(password) < 6:
-            flash('La contrasena debe tener al menos 6 caracteres', 'error')
-            return redirect(url_for('register'))
+        region = request.form.get('region')
         
         if User.query.filter_by(username=username).first():
-            flash('El usuario ya existe', 'error')
+            flash('Este usuario ya existe.', 'error')
             return redirect(url_for('register'))
-            
+
         new_user = User(
             username=username,
             password=generate_password_hash(password),
-            phone=request.form.get('phone'),
-            email=request.form.get('email'),
-            region=request.form.get('region', 'CO')
+            region=region,
+            balance=0.0
         )
-        db.session.add(new_user)
-        db.session.commit()
+
+        if method == 'phone':
+            phone_number = request.form.get('phone')
+            if not phone_number:
+                flash('El telefono es obligatorio.', 'error')
+                return redirect(url_for('register'))
+            new_user.phone = phone_number
         
-        flash('Cuenta creada. Inicia sesion.', 'success')
-        return redirect(url_for('login'))
+        elif method == 'email':
+            email_addr = request.form.get('email')
+            if not email_addr:
+                flash('El email es obligatorio.', 'error')
+                return redirect(url_for('register'))
+            new_user.email = email_addr
+
+        try:
+            db.session.add(new_user)
+            db.session.commit()
+            flash('Registro exitoso!', 'success')
+            return redirect(url_for('login'))
+        except:
+            flash('Error: El Email o Telefono ya estan registrados.', 'error')
+            return redirect(url_for('register'))
+
     return render_template_string(REGISTER_HTML)
 
 @app.route('/dashboard')
